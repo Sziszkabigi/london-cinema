@@ -5,9 +5,11 @@ writing SQL.
 
 - `whats-on.ts`:
   - `getWhatsOn(filters, now)`: one London day's screenings matching the
-    filters, grouped film → cinema → showtimes.
-  - `getWhatsOnFilterOptions(date, now)`: the cinemas, areas and formats that
-    actually have screenings that day.
+    filters, grouped film → cinema → showtimes. The search (`q`) matches the
+    film title or the cinema name.
+  - `getWhatsOnFilterOptions(filters, now)`: the cinemas, areas and formats
+    that actually have screenings that day, plus the currently selected
+    values, so a dropdown never hides an active filter.
 - `escape-like.ts`: escapes `%` and `_` in search text for `ILIKE`.
 
 **Rules**

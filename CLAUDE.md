@@ -54,6 +54,10 @@ pnpm db:seed      # fake data into the LOCAL database only (refuses non-local ho
   `pnpm db:generate`, let the user review the SQL in `drizzle/`, then migrate.
   Never use `drizzle-kit push`, and never edit a migration that has already
   been applied.
+- The user often has their own `pnpm dev` running on port 3000. Never stop
+  it. Test against `http://localhost:3000`, not `127.0.0.1`: Next.js dev
+  treats another host name as a different origin and blocks its client
+  JavaScript, so pages don't hydrate.
 - There's no `psql` on the host. Use
   `docker compose exec db psql -U london_cinema -d london_cinema`.
 

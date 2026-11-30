@@ -7,19 +7,25 @@
  * one is validated independently, and invalid values are dropped and fall back
  * to the default rather than causing an error. A stale link still shows
  * something useful.
+ *
+ * This module also runs in the browser (the filter bar builds URLs with
+ * `whatsOnHref`), so it uses plain regular expressions rather than Zod, which
+ * keeps Zod out of the client bundle.
  */
-import { z } from "zod";
 import { type AreaId, isAreaId } from "./areas";
 import { addDays } from "./london-time";
 import { isTimeOfDay, type TimeOfDay } from "./time-of-day";
 
-/** How many days the date selector offers: today plus the next 13. */
+/** How many days can be selected: today plus the next 13. */
 export const DATE_RANGE_DAYS = 14;
+
+/** How many days the desktop date selector shows before the calendar button. */
+export const DATE_SELECTOR_VISIBLE_DAYS = 7;
 
 export type WhatsOnFilters = {
   /** London date, "YYYY-MM-DD". Always set (defaults to today). */
   date: string;
-  /** Film title search text. */
+  /** Search text, matched against film titles and cinema names. */
   q?: string;
   /** Venue slug. */
   cinema?: string;
@@ -29,15 +35,20 @@ export type WhatsOnFilters = {
   time?: TimeOfDay;
 };
 
+/** The choices offered by the filter controls (see getWhatsOnFilterOptions). */
+export type WhatsOnFilterOptions = {
+  cinemas: { slug: string; name: string }[];
+  areas: { id: AreaId; label: string }[];
+  formats: { id: string; label: string }[];
+};
+
 /** What Next.js passes to a page as `searchParams` (after awaiting it). */
 export type RawSearchParams = Record<string, string | string[] | undefined>;
 
-const SLUG = z
-  .string()
-  .max(100)
-  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const SLUG_MAX_LENGTH = 100;
 
-const ISO_DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 const SEARCH_MAX_LENGTH = 100;
 
@@ -48,8 +59,8 @@ function first(value: string | string[] | undefined): string | undefined {
 
 /** A real calendar date (rejects 2026-02-30) within the selectable range. */
 function parseDate(value: string | undefined, today: string): string {
-  if (!ISO_DATE.safeParse(value).success) return today;
-  const date = value as string;
+  if (value === undefined || !ISO_DATE.test(value)) return today;
+  const date = value;
   // addDays(date, 0) normalises impossible dates (2026-02-30 → 2026-03-02).
   if (addDays(date, 0) !== date) return today;
   const last = addDays(today, DATE_RANGE_DAYS - 1);
@@ -62,8 +73,22 @@ function parseSearch(value: string | undefined): string | undefined {
 }
 
 function parseSlug(value: string | undefined): string | undefined {
-  const result = SLUG.safeParse(value);
-  return result.success ? result.data : undefined;
+  return value !== undefined &&
+    value.length <= SLUG_MAX_LENGTH &&
+    SLUG.test(value)
+    ? value
+    : undefined;
+}
+
+/** True when anything besides the date narrows the results. */
+export function hasActiveFilters(filters: WhatsOnFilters): boolean {
+  return Boolean(
+    filters.q ||
+    filters.cinema ||
+    filters.area ||
+    filters.format ||
+    filters.time,
+  );
 }
 
 export function parseWhatsOnFilters(

@@ -4,8 +4,27 @@ Reusable React UI components (screening lists, film cards, filters, ...).
 
 - `layout/`: site-wide chrome: `SiteHeader`, `NavLink`, `SiteFooter`.
 - `ui/`: small generic building blocks: `Container`, `PageHeading`,
-  `EmptyState`.
-- Feature folders (`listings/`, `films/`, ...) are added as features are built.
+  `EmptyState`, `Badge`.
+- `films/`: `FilmPoster` (a typographic placeholder until TMDB posters arrive
+  in Phase 5) and `FilmMeta` (year · runtime · certificate).
+- `listings/`: the What's on building blocks:
+  - `SearchBar` and `FilterBar` (client): real GET forms that work without
+    JavaScript. With JavaScript, they navigate client-side to the canonical
+    URL (`whatsOnHref`). Dropdowns apply on change; search applies on Enter.
+    On mobile the filters sit behind a "Filters (n)" toggle.
+  - `HiddenFilterInputs`: carries the other filters through a no-JS submit.
+  - `DateSelector`: mobile shows all days in a scrolling row (`DateScroller`
+    keeps the selected day in view). Desktop shows 7 days, plus the selected
+    later day if any, plus `CalendarButton` (the native date picker).
+  - `DatePill`: one day link.
+  - `FilmListingCard`: poster plus showtimes grouped by cinema.
+  - `VenueShowtimes`: one cinema's times; a note shared by all of them is
+    shown once.
+  - `ShowtimeButton`: a booking link in a new tab, or a non-link "Sold out".
+    Fixed height: the time, then one reserved badge line (badges never wrap).
+    A note that isn't shared by the group shows as a caption below.
+  - `WhatsOnEmptyState`: explains why nothing is showing and offers the next
+    step.
 
 **Rules**
 
@@ -14,10 +33,25 @@ Reusable React UI components (screening lists, film cards, filters, ...).
 - Server Components by default. Add `"use client"` only for interactivity, and
   keep those components as small as possible (e.g. `NavLink` only highlights
   the active page).
+- Client Components get their data as props from the server (e.g. the current
+  filters). They never import from `src/queries`, not even types; shared
+  types live in `src/domain`.
+- Progressive enhancement: forms and links must work without JavaScript.
+  JavaScript only makes them smoother.
 - Style only with the design tokens in `src/app/globals.css` (`bg-background`,
   `bg-surface`, `border-line`, `text-foreground`, `text-muted`, `text-gold`,
   `font-display`, `font-sans`). No hex colours in components.
 - Keep the look minimal: no heavy gradients, shadows or decoration. Gold is
-  for accents (active states, highlights, primary actions, focus).
+  for accents (active states, highlights, primary actions, focus). In badges,
+  gold outlines mark formats, neutral outlines mark accessibility.
+- Display formatting (times, runtimes, date labels, badges) comes from
+  `src/domain/display.ts`, never ad hoc in components. Times are always shown
+  in London time.
+- Accessibility:
+  - Abbreviations (SUB, AD, CC) carry a full screen-reader label.
+  - Links that open a new tab say so.
+  - Status is never shown by colour or strikethrough alone ("Sold out" is
+    written out).
+  - Headings follow the page outline (h1 page, then h2 section, then h3 card).
 - File names are kebab-case (`site-header.tsx`). Components are named
   exports in PascalCase (`SiteHeader`).

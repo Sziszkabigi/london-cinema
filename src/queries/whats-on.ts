@@ -10,6 +10,7 @@ import {
   gte,
   ilike,
   lt,
+  or,
   type SQL,
   sql,
 } from "drizzle-orm";
@@ -17,7 +18,10 @@ import { areaLabel, type AreaId } from "@/domain/areas";
 import { formatLabel } from "@/domain/formats";
 import { type FilmListing, groupFilmListings } from "@/domain/listings";
 import { screeningWindow } from "@/domain/time-of-day";
-import type { WhatsOnFilters } from "@/domain/whats-on-filters";
+import type {
+  WhatsOnFilterOptions,
+  WhatsOnFilters,
+} from "@/domain/whats-on-filters";
 import { getDb } from "@/db/client";
 import { films, screenings, venues } from "@/db/schema";
 import { escapeLikePattern } from "./escape-like";
@@ -46,8 +50,15 @@ export async function getWhatsOn(
     gte(screenings.startsAt, window.from),
     lt(screenings.startsAt, window.to),
   ];
+  // Search matches the film title OR the cinema name: "dune" finds the film
+  // everywhere, "prince charles" finds everything at that cinema.
   if (filters.q) {
-    conditions.push(ilike(films.title, `%${escapeLikePattern(filters.q)}%`));
+    const pattern = `%${escapeLikePattern(filters.q)}%`;
+    const matches = or(
+      ilike(films.title, pattern),
+      ilike(venues.name, pattern),
+    );
+    if (matches) conditions.push(matches);
   }
   if (filters.cinema) conditions.push(eq(venues.slug, filters.cinema));
   if (filters.area) conditions.push(eq(venues.area, filters.area));
@@ -98,63 +109,77 @@ export async function getWhatsOn(
   return groupFilmListings(rows);
 }
 
-export type WhatsOnFilterOptions = {
-  cinemas: { slug: string; name: string }[];
-  areas: { id: AreaId; label: string }[];
-  formats: { id: string; label: string }[];
-};
-
 /**
- * Choices for the filter controls: only cinemas, areas and formats that
- * actually have screenings on the chosen day (from now on), so no option
- * leads to an empty page. Deliberately not narrowed by the other filters,
- * which keeps the controls stable while you change them.
+ * Choices for the filter controls: the cinemas, areas and formats that
+ * actually have screenings on the chosen day (from now on), so options don't
+ * lead to empty pages. Deliberately not narrowed by the other filters, which
+ * keeps the controls stable while you change them.
+ *
+ * The currently selected values are always included, even with no screenings
+ * that day. Otherwise, after changing the date, a dropdown would show "All
+ * cinemas" while a cinema filter was still active.
  */
 export async function getWhatsOnFilterOptions(
-  date: string,
+  filters: WhatsOnFilters,
   now: Date,
 ): Promise<WhatsOnFilterOptions> {
-  const window = screeningWindow({ date, now });
-  if (!window) return { cinemas: [], areas: [], formats: [] };
-
-  const inWindow = and(
-    gte(screenings.startsAt, window.from),
-    lt(screenings.startsAt, window.to),
-  );
+  const window = screeningWindow({ date: filters.date, now });
   const db = getDb();
 
-  // Two small independent queries, run in parallel.
-  const [venueRows, formatRows] = await Promise.all([
-    db
-      .selectDistinct({
-        slug: venues.slug,
-        name: venues.name,
-        area: venues.area,
-      })
-      .from(screenings)
-      .innerJoin(venues, eq(venues.id, screenings.venueId))
-      .where(inWindow),
-    db
-      // unnest() turns each formats array into one row per format.
-      .selectDistinct({ format: sql<string>`unnest(${screenings.formats})` })
-      .from(screenings)
-      .where(inWindow),
-  ]);
+  let venueRows: { slug: string; name: string; area: AreaId | null }[] = [];
+  let formatIds: string[] = [];
+
+  if (window) {
+    const inWindow = and(
+      gte(screenings.startsAt, window.from),
+      lt(screenings.startsAt, window.to),
+    );
+    // Two small independent queries, run in parallel.
+    const [venueResult, formatResult] = await Promise.all([
+      db
+        .selectDistinct({
+          slug: venues.slug,
+          name: venues.name,
+          area: venues.area,
+        })
+        .from(screenings)
+        .innerJoin(venues, eq(venues.id, screenings.venueId))
+        .where(inWindow),
+      db
+        // unnest() turns each formats array into one row per format.
+        .selectDistinct({ format: sql<string>`unnest(${screenings.formats})` })
+        .from(screenings)
+        .where(inWindow),
+    ]);
+    venueRows = venueResult;
+    formatIds = formatResult.map((r) => r.format);
+  }
+
+  // Keep the selected cinema in the list (look up its name if needed).
+  if (filters.cinema && !venueRows.some((v) => v.slug === filters.cinema)) {
+    const [selected] = await db
+      .select({ slug: venues.slug, name: venues.name, area: venues.area })
+      .from(venues)
+      .where(eq(venues.slug, filters.cinema))
+      .limit(1);
+    if (selected) venueRows.push(selected);
+  }
+  const areaIds = new Set(venueRows.flatMap((v) => (v.area ? [v.area] : [])));
+  if (filters.area) areaIds.add(filters.area);
+  if (filters.format && !formatIds.includes(filters.format)) {
+    formatIds.push(filters.format);
+  }
 
   const byLabel = new Intl.Collator("en-GB", { sensitivity: "base" });
-  const areaIds = [
-    ...new Set(venueRows.flatMap((v) => (v.area ? [v.area] : []))),
-  ];
-
   return {
     cinemas: venueRows
       .map(({ slug, name }) => ({ slug, name }))
       .sort((a, b) => byLabel.compare(a.name, b.name)),
-    areas: areaIds
+    areas: [...areaIds]
       .map((id) => ({ id, label: areaLabel(id) }))
       .sort((a, b) => byLabel.compare(a.label, b.label)),
-    formats: formatRows
-      .map(({ format }) => ({ id: format, label: formatLabel(format) }))
+    formats: formatIds
+      .map((id) => ({ id, label: formatLabel(id) }))
       .sort((a, b) => byLabel.compare(a.label, b.label)),
   };
 }

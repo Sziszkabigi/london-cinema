@@ -1,5 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { parseWhatsOnFilters, whatsOnHref } from "./whats-on-filters";
+import {
+  hasActiveFilters,
+  parseWhatsOnFilters,
+  whatsOnHref,
+} from "./whats-on-filters";
 
 const TODAY = "2026-11-30";
 
@@ -74,6 +78,24 @@ describe("parseWhatsOnFilters", () => {
     expect(
       parseWhatsOnFilters({ format: ["35mm", "imax"] }, TODAY).format,
     ).toBe("35mm");
+  });
+});
+
+describe("hasActiveFilters", () => {
+  test("the date alone is not a filter", () => {
+    expect(hasActiveFilters({ date: "2026-12-01" })).toBe(false);
+  });
+  test("any other value is", () => {
+    expect(hasActiveFilters({ date: TODAY, q: "dune" })).toBe(true);
+    expect(hasActiveFilters({ date: TODAY, time: "late" })).toBe(true);
+  });
+});
+
+describe("rejects over-long slugs", () => {
+  test("a 101-character slug is dropped", () => {
+    expect(
+      parseWhatsOnFilters({ cinema: "a".repeat(101) }, TODAY).cinema,
+    ).toBeUndefined();
   });
 });
 
