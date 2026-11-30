@@ -86,30 +86,37 @@ nvm use                    # switch to the Node version in .nvmrc
 pnpm install               # install dependencies
 cp .env.example .env.local # local settings (defaults work with the Docker database)
 pnpm db:up                 # start local PostgreSQL 18 on 127.0.0.1:5433
+pnpm db:migrate            # create the tables
+pnpm db:seed               # optional: fake listings for development
 pnpm dev                   # http://localhost:3000
 ```
 
 To reset the local database completely (this deletes all local data), run
-`docker compose down -v`.
+`docker compose down -v`, then `pnpm db:up && pnpm db:migrate && pnpm db:seed`.
+
+Seed data uses real venues and films but **invented screenings**, with dates
+around today. `pnpm db:seed` refuses to run against anything but a local
+database.
 
 ### Scripts
 
-| Command            | What it does                                  |
-| ------------------ | --------------------------------------------- |
-| `pnpm dev`         | Start the development server                  |
-| `pnpm build`       | Production build                              |
-| `pnpm lint`        | ESLint                                        |
-| `pnpm typecheck`   | TypeScript type check                         |
-| `pnpm test`        | Run tests once (`pnpm test:watch` to watch)   |
-| `pnpm format`      | Format all files with Prettier                |
-| `pnpm check`       | Lint, type check, format check and tests      |
-| `pnpm db:up`       | Start the local database and wait until ready |
-| `pnpm db:down`     | Stop the local database (data is kept)        |
-| `pnpm db:logs`     | Follow the local database's logs              |
-| `pnpm db:check`    | Check the app can connect to the database     |
-| `pnpm db:generate` | Generate a SQL migration from schema changes  |
-| `pnpm db:migrate`  | Apply pending migrations                      |
-| `pnpm db:studio`   | Browse the database in a local web UI         |
+| Command            | What it does                                         |
+| ------------------ | ---------------------------------------------------- |
+| `pnpm dev`         | Start the development server                         |
+| `pnpm build`       | Production build                                     |
+| `pnpm lint`        | ESLint                                               |
+| `pnpm typecheck`   | TypeScript type check                                |
+| `pnpm test`        | Run tests once (`pnpm test:watch` to watch)          |
+| `pnpm format`      | Format all files with Prettier                       |
+| `pnpm check`       | Lint, type check, format check and tests             |
+| `pnpm db:up`       | Start the local database and wait until ready        |
+| `pnpm db:down`     | Stop the local database (data is kept)               |
+| `pnpm db:logs`     | Follow the local database's logs                     |
+| `pnpm db:check`    | Check the app can connect to the database            |
+| `pnpm db:generate` | Generate a SQL migration from schema changes         |
+| `pnpm db:migrate`  | Apply pending migrations                             |
+| `pnpm db:studio`   | Browse the database in a local web UI                |
+| `pnpm db:seed`     | Fill the local database with fake data (re-runnable) |
 
 ## Data and attribution
 

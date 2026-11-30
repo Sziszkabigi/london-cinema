@@ -1,0 +1,97 @@
+/**
+ * Seeds the LOCAL database with fake data: `pnpm db:seed`.
+ *
+ * Re-runnable without duplicates:
+ * - venues and films are upserted by slug (insert, or update if they exist);
+ * - venue mappings are inserted only if missing;
+ * - screenings from the "seed" source are replaced: deleted, then inserted
+ *   again for the current seed window (dates are relative to today, so
+ *   re-running on another day moves the screenings along).
+ * Rows from other sources (e.g. real ingested data) are never touched.
+ *
+ * Everything runs in one transaction: if any step fails, nothing changes.
+ */
+import { eq } from "drizzle-orm";
+import { getServerEnv } from "@/config/env";
+import { londonDateOf } from "@/domain/london-time";
+import { closeDb, getDb } from "@/db/client";
+import { films, screenings, venueSources, venues } from "@/db/schema";
+import { buildSeedScreenings } from "./build";
+import { SEED_FILMS, SEED_PROGRAMME, SEED_SOURCE, SEED_VENUES } from "./data";
+import { assertSafeSeedTarget } from "./safety";
+
+async function main() {
+  // 1. Safety first, before any connection is opened.
+  const { DATABASE_URL } = getServerEnv();
+  assertSafeSeedTarget(DATABASE_URL, process.env.NODE_ENV);
+
+  const today = londonDateOf(new Date());
+  const seedScreenings = buildSeedScreenings(today, SEED_PROGRAMME);
+  console.log(`Seeding local database (today in London: ${today}) ...`);
+
+  const result = await getDb().transaction(async (tx) => {
+    // 2. Venues: upsert by slug, and make sure each has its "seed" mapping.
+    const venueIds = new Map<string, number>();
+    for (const { slug, ...details } of SEED_VENUES) {
+      const [row] = await tx
+        .insert(venues)
+        .values({ slug, ...details })
+        .onConflictDoUpdate({
+          target: venues.slug,
+          set: { ...details, updatedAt: new Date() },
+        })
+        .returning({ id: venues.id });
+      venueIds.set(slug, row.id);
+
+      await tx
+        .insert(venueSources)
+        .values({ venueId: row.id, source: SEED_SOURCE, sourceRef: slug })
+        .onConflictDoNothing();
+    }
+
+    // 3. Films: upsert by slug.
+    const filmIds = new Map<string, number>();
+    for (const { slug, ...details } of SEED_FILMS) {
+      const [row] = await tx
+        .insert(films)
+        .values({ slug, ...details })
+        .onConflictDoUpdate({
+          target: films.slug,
+          set: { ...details, updatedAt: new Date() },
+        })
+        .returning({ id: films.id });
+      filmIds.set(slug, row.id);
+    }
+
+    // 4. Screenings: replace everything from the seed source.
+    const removed = await tx
+      .delete(screenings)
+      .where(eq(screenings.source, SEED_SOURCE))
+      .returning({ id: screenings.id });
+
+    const rows = seedScreenings.map(({ venueSlug, filmSlug, ...screening }) => {
+      const venueId = venueIds.get(venueSlug);
+      const filmId = filmIds.get(filmSlug);
+      if (venueId === undefined || filmId === undefined) {
+        throw new Error(`Unknown venue or film in ${screening.sourceRef}`);
+      }
+      return { ...screening, venueId, filmId, source: SEED_SOURCE };
+    });
+    await tx.insert(screenings).values(rows);
+
+    return { removed: removed.length, inserted: rows.length };
+  });
+
+  console.log(`✓ ${SEED_VENUES.length} venues, ${SEED_FILMS.length} films`);
+  console.log(
+    `✓ ${result.inserted} screenings (replaced ${result.removed} previous seed screenings)`,
+  );
+}
+
+main()
+  .catch((error: unknown) => {
+    console.error("✗ Seeding failed:");
+    console.error(error instanceof Error ? error.message : error);
+    process.exitCode = 1;
+  })
+  .finally(closeDb);
