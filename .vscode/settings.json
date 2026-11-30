@@ -1,0 +1,16 @@
+{
+  // Format every file with Prettier when saving.
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "editor.formatOnSave": true,
+
+  // Apply ESLint's auto-fixable fixes on save (only when saving explicitly,
+  // not on auto-save, so code doesn't change under you while typing).
+  "editor.codeActionsOnSave": {
+    "source.fixAll.eslint": "explicit"
+  },
+
+  // Use the project's TypeScript version (from node_modules) rather than the
+  // one bundled with VS Code, so the editor and `pnpm typecheck` always agree.
+  "typescript.tsdk": "node_modules/typescript/lib",
+  "typescript.enablePromptUseWorkspaceTsdk": true
+}

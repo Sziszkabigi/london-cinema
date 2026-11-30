@@ -1,3 +1,11 @@
+# Packages whose install scripts pnpm should NOT run (they ship prebuilt
+# binaries, so the scripts are unnecessary). pnpm 10 blocks install scripts by
+# default as a supply-chain safety measure.
 ignoredBuiltDependencies:
   - sharp
   - unrs-resolver
+
+# Supply-chain safety: never install a package version published less than
+# 7 days ago (value is in minutes: 7 * 24 * 60). Malicious releases are usually
+# detected and removed within days, so this lets the community catch them first.
+minimumReleaseAge: 10080

@@ -1,0 +1,62 @@
+@AGENTS.md
+
+# London Cinema: notes for Claude Code
+
+A web app for discovering films and screenings across London. It's a portfolio
+and learning project, so clear structure and explanations matter more than
+speed.
+
+## How we work
+
+- **Explain before implementing.** Propose the approach, say what each command
+  and dependency does, and wait for agreement before larger changes.
+- **Work in small, reviewable steps**, and stop at the end of each one so the
+  user can review.
+- **Never commit, push or create branches.** The user does all git work in
+  GitHub Desktop.
+- **Never change global settings or install global packages** (npm config,
+  nvm default, Homebrew, `~/.npmrc`) without asking first.
+- Only free services.
+
+## Environment
+
+- Node **22.22.2** (see `.nvmrc`) via nvm. `nvm use` doesn't work on this
+  machine (Homebrew npm prefix conflict), and the default Node must stay 18. Add
+  Node 22 to the PATH for each command only:
+  `export PATH="$HOME/.nvm/versions/node/v22.22.2/bin:$PATH"`
+- Package manager: **pnpm** (never npm or yarn).
+- `pnpm-workspace.yaml` sets `minimumReleaseAge` (7 days). If an install fails
+  with `ERR_PNPM_NO_MATURE_MATCHING_VERSION`, choose an older version or loosen
+  the version range. Don't add exclusions without asking.
+
+## Commands
+
+```bash
+pnpm dev          # local dev server, http://localhost:3000
+pnpm check        # lint + typecheck + format:check + test (run before handing over)
+pnpm test         # Vitest, single run
+pnpm format       # Prettier, write
+pnpm build        # production build
+```
+
+## Architecture
+
+See `README.md` and `docs/decisions/`. Key rules:
+
+- Ingestion (`src/ingest`) is a separate script. The website (`src/app`) only
+  reads from the database and **never imports from `src/ingest`**.
+- `src/domain` is pure and framework-free, and imports nothing else from `src/`.
+- Data sources implement a shared `ListingsSource` interface. Transforms are
+  pure functions tested against saved fixtures.
+- Validate all external data with Zod at the boundary.
+- Store times in UTC (`timestamptz`) and display them in `Europe/London`.
+- Read the relevant `src/<module>/README.md` before working in a module.
+
+## Data sources
+
+- Primary source: Clusterflick's datasets (CC BY 4.0). See
+  `docs/decisions/0001-data-source.md`. Keep the attribution, and don't use its
+  `themoviedb` fields (not covered by its licence). Use our own TMDB key.
+- **Never build workarounds for bot protection** (stealth browsers, challenge
+  solving). If a site blocks plain requests, it isn't a source for us.
+- Record significant decisions as a new ADR in `docs/decisions/`.

@@ -1,34 +1,106 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# London Cinema
 
-## Getting Started
+Find films and screenings across London's cinemas in one place: what's on today,
+where a film is showing, and a direct link to book.
 
-First, run the development server:
+> **Status:** early development. The project setup is in place, and features
+> are being built step by step.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Planned features
+
+- **What's on:** screenings by date, across cinemas
+- **Film pages:** details and every upcoming screening, grouped by cinema
+- **Cinema pages:** address and that cinema's listings
+- **Filters:** date, time of day, area, cinema, and format or accessibility
+  (IMAX, 35mm, subtitled, relaxed, ...)
+- **Search** by film title
+- **Booking links** to the cinema's own site
+
+The first version covers the major chains (Cineworld, Odeon, Vue, Picturehouse
+and Everyman). Independent cinemas come next.
+
+## Tech stack
+
+| Area            | Choice                                              |
+| --------------- | --------------------------------------------------- |
+| Framework       | Next.js 16 (App Router, React Server Components)    |
+| Language        | TypeScript (strict)                                 |
+| Styling         | Tailwind CSS v4                                     |
+| Database        | PostgreSQL with Drizzle ORM (planned)               |
+| Validation      | Zod, for all external data (planned)                |
+| Testing         | Vitest                                              |
+| Code quality    | ESLint, Prettier                                    |
+| Hosting and CI  | Vercel and GitHub Actions (planned)                 |
+| Package manager | pnpm, with a 7-day minimum release age for packages |
+
+## Architecture
+
+```
+Clusterflick datasets ─┐
+                       ├─► ingestion script ──► PostgreSQL ◄── Next.js website
+TMDB API ──────────────┘   (scheduled)                         (read-only)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- **Ingestion is separate from the website.** A scheduled script fetches,
+  validates and transforms listings, then writes them to the database. The
+  website only reads from the database, so pages stay fast and visitors never
+  trigger calls to outside services.
+- **Data sources are swappable.** Each source implements a shared interface and
+  converts its own format into the app's domain types. Transforms are pure
+  functions, tested against saved real responses.
+- **External data is validated at the boundary** with Zod, so a change in a
+  source's format fails loudly and can't corrupt the database.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Key decisions are recorded as Architecture Decision Records in
+[`docs/decisions/`](docs/decisions/). Start with
+[0001: data source](docs/decisions/0001-data-source.md).
 
-## Learn More
+### Project structure
 
-To learn more about Next.js, take a look at the following resources:
+```
+src/
+├─ app/          # Next.js routes (thin: fetch data, render components)
+├─ components/   # React UI components
+├─ domain/       # core types and pure helpers, framework-free
+├─ db/           # database schema and client
+├─ queries/      # read-only database queries for the website
+├─ ingest/       # data pipeline: sources → validate → transform → load
+└─ config/       # validated environment variables and app configuration
+docs/decisions/  # Architecture Decision Records
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Each folder in `src/` has a short README describing its role and rules.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Getting started
 
-## Deploy on Vercel
+**Requirements:** Node 22 (see [`.nvmrc`](.nvmrc)) and pnpm 10.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+nvm use                    # switch to the Node version in .nvmrc
+pnpm install               # install dependencies
+cp .env.example .env.local # then fill in values (needed from the database phase on)
+pnpm dev                   # http://localhost:3000
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### Scripts
+
+| Command          | What it does                                |
+| ---------------- | ------------------------------------------- |
+| `pnpm dev`       | Start the development server                |
+| `pnpm build`     | Production build                            |
+| `pnpm lint`      | ESLint                                      |
+| `pnpm typecheck` | TypeScript type check                       |
+| `pnpm test`      | Run tests once (`pnpm test:watch` to watch) |
+| `pnpm format`    | Format all files with Prettier              |
+| `pnpm check`     | Lint, type check, format check and tests    |
+
+## Data and attribution
+
+- Screening data from [Clusterflick](https://clusterflick.com), licensed under
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). London Cinema
+  transforms and filters this data.
+- Film details and images will come from [TMDB](https://www.themoviedb.org).
+  This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+Times and availability can change, so always check with the cinema before you
+go.
