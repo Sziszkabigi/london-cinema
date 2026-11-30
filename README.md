@@ -73,26 +73,34 @@ Each folder in `src/` has a short README describing its role and rules.
 
 ## Getting started
 
-**Requirements:** Node 22 (see [`.nvmrc`](.nvmrc)) and pnpm 10.
+**Requirements:** Node 22 (see [`.nvmrc`](.nvmrc)), pnpm 10 and Docker
+(Docker Desktop on macOS, for the local database).
 
 ```bash
 nvm use                    # switch to the Node version in .nvmrc
 pnpm install               # install dependencies
-cp .env.example .env.local # then fill in values (needed from the database phase on)
+cp .env.example .env.local # local settings (defaults work with the Docker database)
+pnpm db:up                 # start local PostgreSQL 18 on 127.0.0.1:5433
 pnpm dev                   # http://localhost:3000
 ```
 
+To reset the local database completely (this deletes all local data), run
+`docker compose down -v`.
+
 ### Scripts
 
-| Command          | What it does                                |
-| ---------------- | ------------------------------------------- |
-| `pnpm dev`       | Start the development server                |
-| `pnpm build`     | Production build                            |
-| `pnpm lint`      | ESLint                                      |
-| `pnpm typecheck` | TypeScript type check                       |
-| `pnpm test`      | Run tests once (`pnpm test:watch` to watch) |
-| `pnpm format`    | Format all files with Prettier              |
-| `pnpm check`     | Lint, type check, format check and tests    |
+| Command          | What it does                                  |
+| ---------------- | --------------------------------------------- |
+| `pnpm dev`       | Start the development server                  |
+| `pnpm build`     | Production build                              |
+| `pnpm lint`      | ESLint                                        |
+| `pnpm typecheck` | TypeScript type check                         |
+| `pnpm test`      | Run tests once (`pnpm test:watch` to watch)   |
+| `pnpm format`    | Format all files with Prettier                |
+| `pnpm check`     | Lint, type check, format check and tests      |
+| `pnpm db:up`     | Start the local database and wait until ready |
+| `pnpm db:down`   | Stop the local database (data is kept)        |
+| `pnpm db:logs`   | Follow the local database's logs              |
 
 ## Data and attribution
 

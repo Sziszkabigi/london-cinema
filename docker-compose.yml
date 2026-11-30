@@ -1,0 +1,37 @@
+# Local development services. Start with `pnpm db:up`, stop with `pnpm db:down`.
+# Production uses Neon (hosted PostgreSQL), so this file is for development only.
+
+# Fixed project name, so containers and volumes are always called
+# "london-cinema-*" and never collide with other projects' containers.
+name: london-cinema
+
+services:
+  db:
+    # PostgreSQL 18, matching Neon's default major version.
+    # Alpine is a small Linux base, so the image downloads faster.
+    image: postgres:18-alpine
+    environment:
+      # Used only on first start, to create the user and database.
+      # Local-only credentials: not secrets, and never used in production.
+      POSTGRES_USER: london_cinema
+      POSTGRES_PASSWORD: london_cinema
+      POSTGRES_DB: london_cinema
+    ports:
+      # Bound to 127.0.0.1 so only this Mac can connect (not other devices on
+      # the network). Host port 5433 avoids clashing with any other PostgreSQL
+      # on the default port 5432.
+      - "127.0.0.1:5433:5432"
+    volumes:
+      # Keep the data in a Docker-managed volume so it survives restarts.
+      # PostgreSQL 18+ images expect the mount at /var/lib/postgresql.
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      # Docker reports the container as "healthy" once PostgreSQL accepts
+      # connections. `pnpm db:up` waits for this.
+      test: ["CMD-SHELL", "pg_isready -U london_cinema -d london_cinema"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+volumes:
+  db-data:

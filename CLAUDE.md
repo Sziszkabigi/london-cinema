@@ -37,7 +37,16 @@ pnpm check        # lint + typecheck + format:check + test (run before handing o
 pnpm test         # Vitest, single run
 pnpm format       # Prettier, write
 pnpm build        # production build
+pnpm db:up        # start local PostgreSQL 18 (Docker, 127.0.0.1:5433), waits until healthy
+pnpm db:down      # stop it (data kept in the `london-cinema_db-data` volume)
 ```
+
+- The local database runs in Docker as Compose project `london-cinema`. The user
+  also has other projects' containers (e.g. `mu2-*`). Never touch those, and
+  never run destructive Docker commands (`down -v`, `volume rm`, `system prune`)
+  without asking.
+- There's no `psql` on the host. Use
+  `docker compose exec db psql -U london_cinema -d london_cinema`.
 
 ## Architecture
 
