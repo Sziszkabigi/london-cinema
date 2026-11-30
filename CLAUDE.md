@@ -74,9 +74,11 @@ See `README.md` and `docs/decisions/`. Key rules:
   parameters: drop invalid values, never throw.
 - Query modules in `src/queries` start with `import "server-only"` and take
   `now` as a parameter. See `src/queries/README.md`.
-- Pages that depend on the current time but read no `searchParams`, cookies or
-  headers must call `await connection()` (from `next/server`) first.
-  Otherwise Next.js may prerender them once and serve stale screenings.
+- Every page that reads the database must render per request: either it reads
+  `searchParams`, or it calls `await connection()` (from `next/server`) first.
+  - Otherwise Next.js prerenders it during `next build`, which needs a
+    database at build time and freezes the data.
+  - Caching is decided at deployment.
 - Dynamic routes:
   - Validate params (e.g. `isSlug`) before querying, and call `notFound()`
     for unknown items, which gives a real 404 status.

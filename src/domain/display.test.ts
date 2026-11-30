@@ -4,6 +4,7 @@ import {
   describeDay,
   formatLondonTime,
   formatRuntime,
+  formatShortDayTime,
   sharedNote,
   showtimeBadges,
 } from "./display";
@@ -48,6 +49,21 @@ describe("dayOptions", () => {
     ]);
     expect(days[2].dayMonth).toBe("2 Dec");
     expect(days[2].fullLabel).toBe("Wednesday 2 December");
+  });
+});
+
+describe("formatShortDayTime", () => {
+  const today = "2026-11-30";
+  test("Today, Tomorrow, then short weekday and date, in London time", () => {
+    expect(formatShortDayTime(new Date("2026-11-30T17:15:00Z"), today)).toBe(
+      "Today, 17:15",
+    );
+    expect(formatShortDayTime(new Date("2026-12-01T13:00:00Z"), today)).toBe(
+      "Tomorrow, 13:00",
+    );
+    expect(formatShortDayTime(new Date("2026-12-02T13:00:00Z"), today)).toBe(
+      "Wed 2 Dec, 13:00",
+    );
   });
 });
 

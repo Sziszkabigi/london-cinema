@@ -7,7 +7,7 @@
  */
 import { formatLabel } from "./formats";
 import type { Showtime } from "./listings";
-import { addDays, LONDON_TIME_ZONE } from "./london-time";
+import { addDays, LONDON_TIME_ZONE, londonDateOf } from "./london-time";
 
 const timeFormat = new Intl.DateTimeFormat("en-GB", {
   timeZone: LONDON_TIME_ZONE,
@@ -92,6 +92,21 @@ export function describeDay(
   if (date === today) return { label: "Today", fullLabel };
   if (date === addDays(today, 1)) return { label: "Tomorrow", fullLabel };
   return { label: fullLabel, fullLabel };
+}
+
+/**
+ * A compact day + time: "Today, 17:15", "Tomorrow, 13:00", "Wed 2 Dec, 13:00".
+ * Used for "next screening" summaries.
+ */
+export function formatShortDayTime(instant: Date, today: string): string {
+  const date = londonDateOf(instant);
+  const day =
+    date === today
+      ? "Today"
+      : date === addDays(today, 1)
+        ? "Tomorrow"
+        : `${weekdayShort.format(asUtcDate(date))} ${dayMonth.format(asUtcDate(date))}`;
+  return `${day}, ${formatLondonTime(instant)}`;
 }
 
 /**

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { areaLabel } from "@/domain/areas";
 import { sharedNote } from "@/domain/display";
 import type { Showtime, VenueSummary } from "@/domain/listings";
-import { ShowtimeButton } from "./showtime-button";
+import { ShowtimeList } from "./showtime-list";
 
 /**
  * One cinema's showtimes for a film. On small screens the cinema name sits
@@ -37,21 +37,13 @@ export function VenueShowtimes({
         )}
         {note && <p className="mt-1 text-xs text-foreground/80">{note}</p>}
       </div>
-      <ul
-        className="flex flex-wrap items-start gap-2"
-        aria-label={`Showtimes at ${venue.name}`}
-      >
-        {showtimes.map((showtime) => (
-          <li key={showtime.id}>
-            <ShowtimeButton
-              showtime={showtime}
-              filmTitle={filmTitle}
-              venueName={venue.name}
-              showNotes={note === null}
-            />
-          </li>
-        ))}
-      </ul>
+      {/* The shared note is already shown under the cinema name. */}
+      <ShowtimeList
+        showtimes={showtimes}
+        filmTitle={filmTitle}
+        venueName={venue.name}
+        showSharedNote={false}
+      />
     </div>
   );
 }

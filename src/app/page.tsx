@@ -7,7 +7,7 @@ import { Container } from "@/components/ui/container";
 import { PageHeading } from "@/components/ui/page-heading";
 import { dayOptions } from "@/domain/display";
 import { londonDateOf } from "@/domain/london-time";
-import { parseWhatsOnFilters } from "@/domain/whats-on-filters";
+import { parseWhatsOnFilters, whatsOnHref } from "@/domain/whats-on-filters";
 import { getWhatsOn, getWhatsOnFilterOptions } from "@/queries/whats-on";
 
 /**
@@ -40,7 +40,12 @@ export default async function WhatsOnPage({ searchParams }: PageProps<"/">) {
 
       <div className="space-y-5">
         <SearchBar filters={filters} today={today} />
-        <DateSelector filters={filters} today={today} />
+        <DateSelector
+          selectedDate={filters.date}
+          today={today}
+          // Changing the date keeps the other filters.
+          hrefForDate={(date) => whatsOnHref({ ...filters, date }, today)}
+        />
         <FilterBar filters={filters} today={today} options={filterOptions} />
       </div>
 

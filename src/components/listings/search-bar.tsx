@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
-import { SearchIcon } from "@/components/ui/icons";
+import { SearchField } from "@/components/ui/search-field";
 import {
   parseWhatsOnFilters,
   whatsOnHref,
@@ -51,32 +51,12 @@ export function SearchBar({
       className="flex gap-2"
     >
       <HiddenFilterInputs filters={filters} except={["q"]} />
-      <label htmlFor="search" className="sr-only">
-        Search films or cinemas
-      </label>
-      <div className="relative flex-1">
-        <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" />
-        <input
-          id="search"
-          // Remount when the URL's search changes (e.g. "Clear filters"),
-          // so the box always shows the active search.
-          key={filters.q ?? ""}
-          type="search"
-          name="q"
-          defaultValue={filters.q}
-          placeholder="Search films or cinemas"
-          maxLength={100}
-          autoComplete="off"
-          className="h-11 w-full rounded-md border border-line bg-surface pr-3 pl-9 text-sm text-foreground placeholder:text-muted focus:border-gold/60 focus:outline-none"
-        />
-      </div>
-      <button
-        type="submit"
-        className="h-11 rounded-md bg-gold px-4 text-sm font-semibold text-background transition-opacity hover:opacity-90 disabled:opacity-60"
-        disabled={isPending}
-      >
-        Search
-      </button>
+      <SearchField
+        label="Search films or cinemas"
+        placeholder="Search films or cinemas"
+        defaultValue={filters.q}
+        isPending={isPending}
+      />
     </form>
   );
 }

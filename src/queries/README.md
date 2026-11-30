@@ -15,6 +15,12 @@ writing SQL.
     `generateMetadata` share one query per request.
   - `getUpcomingScreenings(filmId, now)`: every future screening, grouped by
     London date, then cinema.
+- `films.ts`: `listFilmsShowing({ q }, now)`: films with upcoming
+  screenings, with their cinema count (`GROUP BY` and `COUNT(DISTINCT)`) and
+  their next screening (`DISTINCT ON`). The two queries run in parallel.
+- `cinemas.ts`: `listVenues()`, `getVenueBySlug(slug)` (cached per request),
+  and `getNextScreeningAt(venueId, from)` for the cinema page's empty state.
+  The cinema page's listings reuse `getWhatsOn({ date, cinema })`.
 - `columns.ts`: the shared column selections (film, venue, showtime) that
   match the domain types. Add new columns here and every query gets them.
 - `escape-like.ts`: escapes `%` and `_` in search text for `ILIKE`.

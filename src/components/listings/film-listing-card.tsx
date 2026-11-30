@@ -2,6 +2,7 @@ import Link from "next/link";
 import { FilmMeta } from "@/components/films/film-meta";
 import { FilmPoster } from "@/components/films/film-poster";
 import type { FilmListing } from "@/domain/listings";
+import { ShowtimeList } from "./showtime-list";
 import { VenueShowtimes } from "./venue-showtimes";
 
 /**
@@ -13,13 +14,32 @@ import { VenueShowtimes } from "./venue-showtimes";
  *   card width, so times get as much room as possible;
  * - sm and up: poster in a left column spanning the card, title and times to
  *   its right.
+ *
+ * Variants:
+ * - "whats-on" (default): times grouped under each cinema's name;
+ * - "venue": for a cinema's own page. The listing has a single cinema, so its
+ *   name isn't repeated and the times follow the title directly.
  */
-export function FilmListingCard({ listing }: { listing: FilmListing }) {
+export function FilmListingCard({
+  listing,
+  variant = "whats-on",
+}: {
+  listing: FilmListing;
+  variant?: "whats-on" | "venue";
+}) {
   const { film, venues } = listing;
   const filmHref = `/films/${film.slug}`;
 
   return (
-    <article className="grid grid-cols-[3.5rem_1fr] gap-x-4 rounded-lg border border-line bg-surface p-4 sm:grid-cols-[6rem_1fr] sm:gap-x-6 sm:p-6 lg:grid-cols-[7rem_1fr]">
+    <article
+      className={`grid grid-cols-[3.5rem_1fr] gap-x-4 rounded-lg border border-line bg-surface p-4 sm:gap-x-6 sm:p-6 ${
+        // On a cinema's page each card has few times, so a smaller poster
+        // keeps the cards compact.
+        variant === "venue"
+          ? "sm:grid-cols-[4.5rem_1fr]"
+          : "sm:grid-cols-[6rem_1fr] lg:grid-cols-[7rem_1fr]"
+      }`}
+    >
       {/* The poster duplicates the title link, so it's removed from the
           keyboard order (tabIndex -1); screen readers skip it (aria-hidden). */}
       <Link href={filmHref} tabIndex={-1} className="self-start sm:row-span-2">
@@ -36,16 +56,29 @@ export function FilmListingCard({ listing }: { listing: FilmListing }) {
         <FilmMeta film={film} />
       </header>
 
-      <div className="col-span-2 mt-2 min-w-0 divide-y divide-line sm:col-span-1 sm:col-start-2">
-        {venues.map(({ venue, showtimes }) => (
-          <VenueShowtimes
-            key={venue.slug}
-            venue={venue}
-            showtimes={showtimes}
-            filmTitle={film.title}
-          />
-        ))}
-      </div>
+      {variant === "venue" ? (
+        <div className="col-span-2 mt-4 min-w-0 space-y-4 sm:col-span-1 sm:col-start-2">
+          {venues.map(({ venue, showtimes }) => (
+            <ShowtimeList
+              key={venue.slug}
+              showtimes={showtimes}
+              filmTitle={film.title}
+              venueName={venue.name}
+            />
+          ))}
+        </div>
+      ) : (
+        <div className="col-span-2 mt-2 min-w-0 divide-y divide-line sm:col-span-1 sm:col-start-2">
+          {venues.map(({ venue, showtimes }) => (
+            <VenueShowtimes
+              key={venue.slug}
+              venue={venue}
+              showtimes={showtimes}
+              filmTitle={film.title}
+            />
+          ))}
+        </div>
+      )}
     </article>
   );
 }

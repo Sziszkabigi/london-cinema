@@ -2,15 +2,15 @@ import { dayOptions } from "@/domain/display";
 import {
   DATE_RANGE_DAYS,
   DATE_SELECTOR_VISIBLE_DAYS,
-  whatsOnHref,
-  type WhatsOnFilters,
 } from "@/domain/whats-on-filters";
 import { CalendarButton } from "./calendar-button";
 import { DatePill } from "./date-pill";
 import { DateScroller } from "./date-scroller";
 
 /**
- * The date selector. Each day is a plain link that keeps the other filters.
+ * The date selector, used on any page with a date (What's on, cinema pages).
+ * `hrefForDate` decides where each day links to, e.g. keeping What's on
+ * filters, or staying on a cinema's page.
  *
  * - Mobile: all selectable days in a sideways-scrolling row that keeps the
  *   selected day in view.
@@ -22,32 +22,36 @@ import { DateScroller } from "./date-scroller";
  * also hidden from screen readers, so nothing is announced twice.
  */
 export function DateSelector({
-  filters,
+  selectedDate,
   today,
+  hrefForDate,
 }: {
-  filters: WhatsOnFilters;
+  selectedDate: string;
   today: string;
+  hrefForDate: (date: string) => string;
 }) {
   const days = dayOptions(today, DATE_RANGE_DAYS);
-  const hrefFor = (date: string) => whatsOnHref({ ...filters, date }, today);
+  const hrefs = Object.fromEntries(
+    days.map((day) => [day.date, hrefForDate(day.date)]),
+  );
   const pill = (day: (typeof days)[number]) => (
     <DatePill
       day={day}
-      href={hrefFor(day.date)}
-      isSelected={day.date === filters.date}
+      href={hrefs[day.date]}
+      isSelected={day.date === selectedDate}
     />
   );
 
   const firstWeek = days.slice(0, DATE_SELECTOR_VISIBLE_DAYS);
   const selectedLater = days
     .slice(DATE_SELECTOR_VISIBLE_DAYS)
-    .find((day) => day.date === filters.date);
+    .find((day) => day.date === selectedDate);
 
   return (
     <nav aria-label="Choose a date">
       {/* Mobile */}
       <div className="md:hidden">
-        <DateScroller selectedDate={filters.date}>
+        <DateScroller selectedDate={selectedDate}>
           {days.map((day) => (
             <li key={day.date} className="snap-start">
               {pill(day)}
@@ -71,8 +75,8 @@ export function DateSelector({
         )}
         <li className="ml-auto">
           <CalendarButton
-            filters={filters}
-            today={today}
+            selectedDate={selectedDate}
+            hrefs={hrefs}
             min={days[0].date}
             max={days[days.length - 1].date}
           />

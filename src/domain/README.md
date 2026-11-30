@@ -19,6 +19,10 @@ helpers such as converting times to London time.
   then time.
 - `display.ts`: how things are shown: London times, runtimes, day labels
   (`dayOptions`, `describeDay`), badges and shared notes.
+- `films-list.ts`: the Films page. `mergeFilmShowings` sorts by title,
+  ignoring a leading "The", "A" or "An".
+- `venues.ts`: chain labels, `groupVenuesByArea`, `mapUrl` (a Google Maps
+  link; no API key, nothing is sent until clicked) and `cinemaHref`.
 - `slug.ts`: `isSlug`, the URL slug format check, used before any lookup.
 - `areas.ts`: area ids (stored in `venues.area` and used in URLs) and their
   display labels. Add new areas here.

@@ -3,24 +3,28 @@
 import { useRouter } from "next/navigation";
 import { useRef, useTransition } from "react";
 import { CalendarIcon } from "@/components/ui/icons";
-import { whatsOnHref, type WhatsOnFilters } from "@/domain/whats-on-filters";
 
 /**
  * "More dates": opens the browser's native date picker, limited to the
  * selectable range. Native pickers are accessible, localised and familiar,
  * with no date-picker library needed.
  *
+ * It receives a ready-made link for every selectable date (`hrefs`), so it
+ * works on any page with a date selector. A Client Component can't receive a
+ * function from the server, but it can receive plain data like this map.
+ *
  * The date input itself is visually hidden; the button opens it with
  * showPicker(), and focuses it as a fallback for browsers without showPicker.
  */
 export function CalendarButton({
-  filters,
-  today,
+  selectedDate,
+  hrefs,
   min,
   max,
 }: {
-  filters: WhatsOnFilters;
-  today: string;
+  selectedDate: string;
+  /** "YYYY-MM-DD" → URL for that date. */
+  hrefs: Record<string, string>;
   min: string;
   max: string;
 }) {
@@ -54,14 +58,13 @@ export function CalendarButton({
         aria-label="Choose another date"
         min={min}
         max={max}
-        value={filters.date}
+        value={selectedDate}
         onChange={(event) => {
-          const date = event.target.value;
-          if (!date) return;
+          // Only dates we built links for (the selectable range) navigate.
+          const href = hrefs[event.target.value];
+          if (!href) return;
           startTransition(() => {
-            router.push(whatsOnHref({ ...filters, date }, today), {
-              scroll: false,
-            });
+            router.push(href, { scroll: false });
           });
         }}
         // Visually hidden but still in the page, so showPicker() can anchor

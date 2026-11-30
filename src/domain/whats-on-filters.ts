@@ -51,12 +51,17 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const SEARCH_MAX_LENGTH = 100;
 
 /** `?a=1&a=2` arrives as an array, so take the first value. */
-function first(value: string | string[] | undefined): string | undefined {
+export function first(
+  value: string | string[] | undefined,
+): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
 
-/** A real calendar date (rejects 2026-02-30) within the selectable range. */
-function parseDate(value: string | undefined, today: string): string {
+/**
+ * A real calendar date (rejects 2026-02-30) within the selectable range,
+ * otherwise today. Shared by every page with a date selector.
+ */
+export function parseDate(value: string | undefined, today: string): string {
   if (value === undefined || !ISO_DATE.test(value)) return today;
   const date = value;
   // addDays(date, 0) normalises impossible dates (2026-02-30 → 2026-03-02).
@@ -65,7 +70,8 @@ function parseDate(value: string | undefined, today: string): string {
   return date >= today && date <= last ? date : today;
 }
 
-function parseSearch(value: string | undefined): string | undefined {
+/** Search text: whitespace collapsed, trimmed, capped; empty → undefined. */
+export function parseSearch(value: string | undefined): string | undefined {
   const text = value?.replace(/\s+/g, " ").trim().slice(0, SEARCH_MAX_LENGTH);
   return text ? text : undefined;
 }

@@ -6,7 +6,11 @@ Reusable React UI components (screening lists, film cards, filters, ...).
 - `ui/`: small generic building blocks: `Container`, `PageHeading`,
   `EmptyState`, `Badge`.
 - `films/`: `FilmPoster` (a typographic placeholder until TMDB posters arrive
-  in Phase 5) and `FilmMeta` (year · runtime · certificate).
+  in Phase 5), `FilmMeta` (year · runtime · certificate), `FilmShowingCard`
+  (a Films page item) and `FilmSearch` (title search form).
+- `cinemas/`: `VenueCard` (a Cinemas page item).
+- `ui/SearchField`: the shared look of search forms (icon, input, gold
+  button).
   - `size="small"` shows an initial on mobile (listing cards).
   - `size="large"` always shows the title (film page).
 - `listings/`: the What's on building blocks:
@@ -15,9 +19,17 @@ Reusable React UI components (screening lists, film cards, filters, ...).
     URL (`whatsOnHref`). Dropdowns apply on change; search applies on Enter.
     On mobile the filters sit behind a "Filters (n)" toggle.
   - `HiddenFilterInputs`: carries the other filters through a no-JS submit.
-  - `DateSelector`: mobile shows all days in a scrolling row (`DateScroller`
-    keeps the selected day in view). Desktop shows 7 days, plus the selected
-    later day if any, plus `CalendarButton` (the native date picker).
+  - `DateSelector({ selectedDate, today, hrefForDate })`: generic, used by
+    What's on and cinema pages.
+    - Mobile: all days in a scrolling row (`DateScroller` keeps the selected
+      day in view).
+    - Desktop: 7 days, plus the selected later day if any, plus
+      `CalendarButton` (the native date picker).
+    - `CalendarButton` is a Client Component, so it receives a ready-made
+      `{ date → href }` map rather than a function.
+  - `ShowtimeList`: a row of showtime buttons; a shared note is shown once.
+  - `FilmListingCard`: `variant="venue"` on a cinema's page, which leaves
+    out the cinema name and uses a smaller poster.
   - `DatePill`: one day link.
   - `FilmListingCard`: poster plus showtimes grouped by cinema.
   - `VenueShowtimes`: one cinema's times; a note shared by all of them is
