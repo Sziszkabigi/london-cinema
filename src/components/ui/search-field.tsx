@@ -34,7 +34,7 @@ export function SearchField({
           placeholder={placeholder}
           maxLength={100}
           autoComplete="off"
-          className="h-11 w-full rounded-md border border-line bg-surface pr-3 pl-9 text-sm text-foreground placeholder:text-muted focus:border-gold/60 focus:outline-none"
+          className="h-11 w-full rounded-md border border-line bg-surface pr-3 pl-9 text-sm text-foreground placeholder:text-muted focus:border-gold/60"
         />
       </div>
       <button

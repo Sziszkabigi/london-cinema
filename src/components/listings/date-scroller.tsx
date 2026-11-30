@@ -26,10 +26,14 @@ export function DateScroller({
 
     const target =
       selected.offsetLeft - (list.clientWidth - selected.offsetWidth) / 2;
+    // Jump instantly on page load, or when the user prefers reduced motion;
+    // otherwise animate when the user changes the date.
+    const reduceMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
     list.scrollTo({
       left: Math.max(0, target),
-      // Jump instantly on page load; animate when the user changes the date.
-      behavior: isFirstRender.current ? "instant" : "smooth",
+      behavior: isFirstRender.current || reduceMotion ? "instant" : "smooth",
     });
     isFirstRender.current = false;
   }, [selectedDate]);

@@ -41,8 +41,14 @@ export function FilmListingCard({
       }`}
     >
       {/* The poster duplicates the title link, so it's removed from the
-          keyboard order (tabIndex -1); screen readers skip it (aria-hidden). */}
-      <Link href={filmHref} tabIndex={-1} className="self-start sm:row-span-2">
+          keyboard order (tabIndex -1) and hidden from screen readers
+          (aria-hidden), so it isn't listed as an unnamed link. */}
+      <Link
+        href={filmHref}
+        tabIndex={-1}
+        aria-hidden
+        className="self-start sm:row-span-2"
+      >
         <FilmPoster film={film} />
       </Link>
 

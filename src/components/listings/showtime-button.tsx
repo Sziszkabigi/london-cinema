@@ -71,11 +71,15 @@ export function ShowtimeButton({
       {body}
     </a>
   ) : (
-    <span
-      aria-label={`${context}, ${showtime.soldOut ? "sold out" : "booking not available"}`}
-      className={`${base} border-dashed border-line text-muted`}
-    >
-      {body}
+    // Not a link, so the description is real (visually hidden) text rather
+    // than aria-label: screen readers ignore aria-label on plain elements.
+    <span className={`${base} border-dashed border-line text-muted`}>
+      <span aria-hidden className="contents">
+        {body}
+      </span>
+      <span className="sr-only">
+        {`${context}, ${showtime.soldOut ? "sold out" : "booking not available"}`}
+      </span>
     </span>
   );
 

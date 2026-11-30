@@ -1,0 +1,63 @@
+# Known limitations and technical debt
+
+Updated at the end of Phase 3 (the user interface on seed data). Items are
+grouped by the phase expected to address them.
+
+## Phase 4: ingestion (real data)
+
+- **The data is fake.** Every screening comes from the local seed, and the
+  booking links point to `example.com`. Real listings arrive with the
+  Clusterflick ingestion (ADR 0001), which must follow the sync rules in ADR 0002.
+- **The venue list is curated in code** (`src/db/seed/data.ts` for now). It
+  moves to `src/config/venues.ts`, with `venue_sources` mappings, when
+  ingestion is built.
+- **Late-night screenings:** a London "day" runs from midnight to midnight, so
+  a 00:30 screening is listed on the following day. Cinemas often list it
+  under the previous evening. Revisit once real data shows how common these
+  are.
+
+## Phase 5: TMDB
+
+- **Posters are typographic placeholders.** `FilmPoster` will show TMDB images
+  (with `next/image` and a `remotePatterns` entry for TMDB). Its props won't
+  change.
+- **No genres, cast, director, trailer, language or ratings yet.** They're
+  planned for a later migration, as listed in ADR 0002. (ADR 0002 calls it
+  "migration 0001", but that number has since been used for `venues.area`.)
+- The TMDB attribution must be added to the footer when TMDB data is shown.
+
+## Deployment
+
+- **No caching.** Every database page renders per request (by design, so
+  `next build` needs no database). At deployment, decide between
+  `unstable_cache`, Cache Components (`"use cache"`) and CDN caching.
+- **`metadataBase`, `sitemap.xml` and `robots.txt`** need the production
+  domain. Link-preview images (Open Graph) aren't designed yet.
+- **The Neon driver choice** (postgres.js through the pooler, or Neon's
+  serverless driver) is still open.
+- **Commercial use:** Vercel Hobby and the TMDB API terms are non-commercial
+  (see the project notes on licensing).
+
+## Testing and tooling
+
+- **No automated browser tests in the repository.** Phase 3 was checked with
+  throwaway headless-Chrome scripts: interactions, keyboard, overflow and
+  console. Playwright tests in CI would make these repeatable.
+- **No automated accessibility checker.** Checks so far are manual and
+  heuristic: headings, names, labels, focus and contrast. Adding `axe-core`
+  (for example with Playwright) is recommended.
+- **The queries have no automated tests** against a database. Only their pure
+  helpers are unit-tested. They were verified manually against the seed.
+- **There's no CI yet** (GitHub Actions running `pnpm check` and `pnpm build`).
+
+## Product and UX
+
+- **Postcode search** is on the roadmap (README).
+- **Search** uses `ILIKE` (substring, no typo tolerance). PostgreSQL trigram
+  search (`pg_trgm`) is the natural upgrade.
+- **Filters can't be combined within a type** (e.g. IMAX _or_ Dolby). One
+  value per filter keeps URLs and logic simple.
+- **Without JavaScript**, the mobile filter panel can't be opened (search
+  and dates still work). Desktop filters work without JavaScript.
+- **Desktop shows 7 days** plus a "More dates" calendar. Tablets and phones
+  use the swipeable 14-day row.

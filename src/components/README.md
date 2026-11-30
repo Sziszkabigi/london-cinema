@@ -4,7 +4,10 @@ Reusable React UI components (screening lists, film cards, filters, ...).
 
 - `layout/`: site-wide chrome: `SiteHeader`, `NavLink`, `SiteFooter`.
 - `ui/`: small generic building blocks: `Container`, `PageHeading`,
-  `EmptyState`, `Badge`.
+  `EmptyState`, `Badge`, `Skeleton` and `SkeletonRegion`. Skeletons pulse
+  only when the user allows motion, and announce one "Loading…" message to
+  screen readers.
+- `listings/ListingsSkeleton`: placeholder shaped like the film cards.
 - `films/`: `FilmPoster` (a typographic placeholder until TMDB posters arrive
   in Phase 5), `FilmMeta` (year · runtime · certificate), `FilmShowingCard`
   (a Films page item) and `FilmSearch` (title search form).

@@ -197,7 +197,7 @@ function Select({
           // Controlled by the URL: `key` remounts it when the value changes.
           key={value ?? ""}
           defaultValue={value ?? ""}
-          className={`h-10 w-full appearance-none truncate rounded-md border bg-surface pr-9 pl-3 text-sm focus:border-gold/60 focus:outline-none ${
+          className={`h-10 w-full appearance-none truncate rounded-md border bg-surface pr-9 pl-3 text-sm focus:border-gold/60 ${
             value
               ? "border-gold/60 text-foreground"
               : "border-line text-foreground/90"

@@ -12,9 +12,9 @@ import { DateScroller } from "./date-scroller";
  * `hrefForDate` decides where each day links to, e.g. keeping What's on
  * filters, or staying on a cinema's page.
  *
- * - Mobile: all selectable days in a sideways-scrolling row that keeps the
+ * - Phones and tablets: all selectable days in a sideways-scrolling row that keeps the
  *   selected day in view.
- * - Desktop (md and up): the next 7 days plus a "More dates" calendar button.
+ * - Desktop (lg and up): the next 7 days plus a "More dates" calendar button.
  *   A selected day beyond the first 7 appears as an extra pill, so the
  *   selected date is always visible.
  *
@@ -50,7 +50,10 @@ export function DateSelector({
   return (
     <nav aria-label="Choose a date">
       {/* Mobile */}
-      <div className="md:hidden">
+      {/* Phones and tablets (below lg): a swipeable row. The desktop row
+          (7 days + an extra selected day + "More dates") needs ~900px, so
+          from md it would overflow on tablets. */}
+      <div className="lg:hidden">
         <DateScroller selectedDate={selectedDate}>
           {days.map((day) => (
             <li key={day.date} className="snap-start">
@@ -61,7 +64,7 @@ export function DateSelector({
       </div>
 
       {/* Desktop */}
-      <ul className="hidden items-stretch gap-2 md:flex">
+      <ul className="hidden items-stretch gap-2 lg:flex">
         {firstWeek.map((day) => (
           <li key={day.date}>{pill(day)}</li>
         ))}

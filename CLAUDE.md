@@ -79,6 +79,23 @@ See `README.md` and `docs/decisions/`. Key rules:
   - Otherwise Next.js prerenders it during `next build`, which needs a
     database at build time and freezes the data.
   - Caching is decided at deployment.
+- Loading states:
+  - Use `<Suspense>` around the data-heavy part of a page, with a skeleton
+    from `src/components/ui/skeleton.tsx`. Do NOT add `loading.tsx`: it
+    wraps every nested route, and once streaming starts the status is fixed
+    at 200, so `notFound()` would no longer return a real 404.
+  - In `[slug]` pages, look up the item and call `notFound()` before
+    returning any JSX.
+- Errors: `src/app/error.tsx` (uses `retry()`) and `global-error.tsx`. Never
+  show raw error messages to users.
+- Accessibility rules:
+  - Never remove focus outlines (`outline-none`): the global gold
+    `:focus-visible` outline must show everywhere.
+  - Decorative duplicate links get `tabIndex={-1}` and `aria-hidden`.
+  - Use `sr-only` text rather than `aria-label` on non-interactive elements.
+  - Headings go h1 → h2 → h3.
+- SEO: pages with search or filter parameters set
+  `robots: { index: false, follow: true }`.
 - Dynamic routes:
   - Validate params (e.g. `isSlug`) before querying, and call `notFound()`
     for unknown items, which gives a real 404 status.

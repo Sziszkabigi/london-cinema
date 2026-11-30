@@ -64,6 +64,9 @@ Key decisions are recorded as Architecture Decision Records in
   identity across sources, flag meanings, and how changed or removed
   screenings are handled
 
+Current limitations and technical debt are tracked in
+[`docs/known-limitations.md`](docs/known-limitations.md).
+
 ### Project structure
 
 ```

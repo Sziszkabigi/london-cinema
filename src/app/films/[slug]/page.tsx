@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { Suspense } from "react";
 import { FilmMeta } from "@/components/films/film-meta";
 import { FilmPoster } from "@/components/films/film-poster";
+import { ListingsSkeleton } from "@/components/listings/listings-skeleton";
 import { VenueShowtimes } from "@/components/listings/venue-showtimes";
 import { Container } from "@/components/ui/container";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -38,18 +40,12 @@ export default async function FilmPage({ params }: PageProps<"/films/[slug]">) {
   await connection();
 
   const { slug } = await params;
-  // Junk slugs are a 404 without touching the database.
+  // Decide "not found" BEFORE anything is sent, so the response is a real 404.
+  // (Once streaming starts, the status is fixed at 200.) Junk slugs are a 404
+  // without touching the database.
   if (!isSlug(slug)) notFound();
   const film = await getFilmBySlug(slug);
   if (!film) notFound();
-
-  const now = new Date();
-  const today = londonDateOf(now);
-  const days = await getUpcomingScreenings(film.id, now);
-  const lastWhatsOnDate = addDays(today, DATE_RANGE_DAYS - 1);
-  const cinemaCount = new Set(
-    days.flatMap((d) => d.venues.map((v) => v.venue.slug)),
-  ).size;
 
   return (
     <Container className="space-y-12 py-10 sm:py-14">
@@ -78,79 +74,110 @@ export default async function FilmPage({ params }: PageProps<"/films/[slug]">) {
           )}
         </header>
 
-        <section aria-labelledby="screenings-heading" className="space-y-6">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-line pb-3">
-            <h2 id="screenings-heading" className="font-display text-2xl">
-              Upcoming screenings
-            </h2>
-            {days.length > 0 && (
-              <p className="text-sm text-muted">
-                {cinemaCount} {cinemaCount === 1 ? "cinema" : "cinemas"} ·{" "}
-                {days.length} {days.length === 1 ? "day" : "days"}
-              </p>
-            )}
-          </div>
-
-          {days.length === 0 ? (
-            <EmptyState title="No upcoming screenings">
-              <p>
-                {film.title} isn&apos;t currently showing at any of the cinemas
-                we list.
-              </p>
-              <Link
-                href="/"
-                className="mt-5 inline-block rounded-md border border-gold/60 px-4 py-2 text-sm font-medium text-gold transition-colors hover:bg-gold hover:text-background"
-              >
-                See what&apos;s on today
-              </Link>
-            </EmptyState>
-          ) : (
-            <ol className="space-y-8">
-              {days.map((day) => {
-                const { label, fullLabel } = describeDay(day.date, today);
-                const headingId = `day-${day.date}`;
-                return (
-                  <li key={day.date}>
-                    <section aria-labelledby={headingId} className="space-y-3">
-                      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-                        <h3
-                          id={headingId}
-                          className="font-display text-xl text-foreground"
-                        >
-                          {label}
-                          {label !== fullLabel && (
-                            <span className="ml-2 font-sans text-sm text-muted">
-                              {fullLabel}
-                            </span>
-                          )}
-                        </h3>
-                        {day.date <= lastWhatsOnDate && (
-                          <Link
-                            href={whatsOnHref({ date: day.date }, today)}
-                            className="text-sm text-muted transition-colors hover:text-gold"
-                          >
-                            All films on this day <span aria-hidden>→</span>
-                          </Link>
-                        )}
-                      </div>
-                      <div className="divide-y divide-line rounded-lg border border-line bg-surface px-4 sm:px-6">
-                        {day.venues.map(({ venue, showtimes }) => (
-                          <VenueShowtimes
-                            key={venue.slug}
-                            venue={venue}
-                            showtimes={showtimes}
-                            filmTitle={film.title}
-                          />
-                        ))}
-                      </div>
-                    </section>
-                  </li>
-                );
-              })}
-            </ol>
-          )}
-        </section>
+        {/* The film header above is sent immediately; screenings stream in. */}
+        <Suspense
+          fallback={
+            <ListingsSkeleton
+              cards={2}
+              label="Loading screenings…"
+              withVenues
+            />
+          }
+        >
+          <Screenings filmId={film.id} filmTitle={film.title} />
+        </Suspense>
       </article>
     </Container>
+  );
+}
+
+async function Screenings({
+  filmId,
+  filmTitle,
+}: {
+  filmId: number;
+  filmTitle: string;
+}) {
+  const now = new Date();
+  const today = londonDateOf(now);
+  const days = await getUpcomingScreenings(filmId, now);
+  const lastWhatsOnDate = addDays(today, DATE_RANGE_DAYS - 1);
+  const cinemaCount = new Set(
+    days.flatMap((d) => d.venues.map((v) => v.venue.slug)),
+  ).size;
+
+  return (
+    <section aria-labelledby="screenings-heading" className="space-y-6">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-line pb-3">
+        <h2 id="screenings-heading" className="font-display text-2xl">
+          Upcoming screenings
+        </h2>
+        {days.length > 0 && (
+          <p className="text-sm text-muted">
+            {cinemaCount} {cinemaCount === 1 ? "cinema" : "cinemas"} ·{" "}
+            {days.length} {days.length === 1 ? "day" : "days"}
+          </p>
+        )}
+      </div>
+
+      {days.length === 0 ? (
+        <EmptyState title="No upcoming screenings">
+          <p>
+            {filmTitle} isn&apos;t currently showing at any of the cinemas we
+            list.
+          </p>
+          <Link
+            href="/"
+            className="mt-5 inline-block rounded-md border border-gold/60 px-4 py-2 text-sm font-medium text-gold transition-colors hover:bg-gold hover:text-background"
+          >
+            See what&apos;s on today
+          </Link>
+        </EmptyState>
+      ) : (
+        <ol className="space-y-8">
+          {days.map((day) => {
+            const { label, fullLabel } = describeDay(day.date, today);
+            const headingId = `day-${day.date}`;
+            return (
+              <li key={day.date}>
+                <section aria-labelledby={headingId} className="space-y-3">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+                    <h3
+                      id={headingId}
+                      className="font-display text-xl text-foreground"
+                    >
+                      {label}
+                      {label !== fullLabel && (
+                        <span className="ml-2 font-sans text-sm text-muted">
+                          {fullLabel}
+                        </span>
+                      )}
+                    </h3>
+                    {day.date <= lastWhatsOnDate && (
+                      <Link
+                        href={whatsOnHref({ date: day.date }, today)}
+                        className="text-sm text-muted transition-colors hover:text-gold"
+                      >
+                        All films on this day <span aria-hidden>→</span>
+                      </Link>
+                    )}
+                  </div>
+                  <div className="divide-y divide-line rounded-lg border border-line bg-surface px-4 sm:px-6">
+                    {day.venues.map(({ venue, showtimes }) => (
+                      <VenueShowtimes
+                        key={venue.slug}
+                        venue={venue}
+                        showtimes={showtimes}
+                        filmTitle={filmTitle}
+                      />
+                    ))}
+                  </div>
+                </section>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </section>
   );
 }
