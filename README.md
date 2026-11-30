@@ -52,8 +52,13 @@ TMDB API ──────────────┘   (scheduled)            
   source's format fails loudly and can't corrupt the database.
 
 Key decisions are recorded as Architecture Decision Records in
-[`docs/decisions/`](docs/decisions/). Start with
-[0001: data source](docs/decisions/0001-data-source.md).
+[`docs/decisions/`](docs/decisions/):
+
+- [0001: data source](docs/decisions/0001-data-source.md): why Clusterflick's
+  open dataset rather than scraping the chains
+- [0002: data model and sync](docs/decisions/0002-data-model-and-sync.md):
+  identity across sources, flag meanings, and how changed or removed
+  screenings are handled
 
 ### Project structure
 

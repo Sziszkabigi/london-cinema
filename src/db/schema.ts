@@ -74,6 +74,11 @@ const sourceColumns = {
 // venues: cinemas and other screening venues
 // ---------------------------------------------------------------------------
 
+/**
+ * Our curated list of venues (defined in src/config/venues.ts). A venue isn't
+ * owned by any data source. Sources refer to it through `venue_sources`, so
+ * the same cinema reported by two sources is still one row here.
+ */
 export const venues = pgTable(
   "venues",
   {
@@ -88,12 +93,36 @@ export const venues = pgTable(
     latitude: doublePrecision(),
     longitude: doublePrecision(),
     websiteUrl: text(),
-    ...sourceColumns,
     ...timestamps,
   },
+  (t) => [unique("venues_slug_unique").on(t.slug)],
+);
+
+/**
+ * Maps each data source's own venue identifier to our venue.
+ * E.g. ("clusterflick", "myvue.com-islington") and ("vue", "10072") can both
+ * point to the venue "vue-islington".
+ *
+ * Which source is *authoritative* for a venue's screenings is configuration
+ * (src/config/venues.ts), not stored here. See docs/decisions/0002.
+ */
+export const venueSources = pgTable(
+  "venue_sources",
+  {
+    id: id(),
+    /** Deleting a venue deletes its source mappings (CASCADE). */
+    venueId: integer()
+      .notNull()
+      .references(() => venues.id, { onDelete: "cascade" }),
+    ...sourceColumns,
+    createdAt: timestamps.createdAt,
+  },
   (t) => [
-    unique("venues_slug_unique").on(t.slug),
-    unique("venues_source_source_ref_unique").on(t.source, t.sourceRef),
+    // A source's venue id maps to exactly one of our venues...
+    unique("venue_sources_source_source_ref_unique").on(t.source, t.sourceRef),
+    // ...and each venue has at most one id per source. (This unique
+    // constraint's index also covers lookups by venue_id.)
+    unique("venue_sources_venue_id_source_unique").on(t.venueId, t.source),
   ],
 );
 
@@ -152,6 +181,15 @@ export const screenings = pgTable(
     /** Screen name as the venue gives it ("7", "IMAX", "Screen 2"). */
     screen: text(),
     bookingUrl: text(),
+
+    // Flag semantics (sold_out and all accessibility flags):
+    //   true  = the source explicitly reports it
+    //   false = NOT INDICATED by the source (not "confirmed absent")
+    // Sources only label the special screenings and never send explicit
+    // negatives, so NULL ("unknown") would mean the same as false while making
+    // every filter error-prone. The UI shows badges for true values only and
+    // never claims e.g. "not subtitled" or "seats available".
+    // See docs/decisions/0002.
     soldOut: boolean().notNull().default(false),
 
     // Accessibility: a fixed set of yes/no flags that users filter on, so
@@ -171,6 +209,13 @@ export const screenings = pgTable(
     notes: text(),
 
     ...sourceColumns,
+    /**
+     * When ingestion last saw this screening in its source's data. Set on
+     * every sync (unlike updated_at, which only changes on real updates).
+     * The sync uses it to find screenings that have disappeared from the
+     * source. See docs/decisions/0002.
+     */
+    lastSeenAt: timestamptz().notNull().defaultNow(),
     ...timestamps,
   },
   (t) => [

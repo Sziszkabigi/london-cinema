@@ -1,5 +1,5 @@
 {
-  "id": "1b0c681f-0c2b-4f60-92e4-41fe4a2a0264",
+  "id": "c6c25148-e34f-4137-a6be-069b6e2ba1a7",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -101,12 +101,16 @@
         "films_slug_unique": {
           "name": "films_slug_unique",
           "nullsNotDistinct": false,
-          "columns": ["slug"]
+          "columns": [
+            "slug"
+          ]
         },
         "films_tmdb_id_unique": {
           "name": "films_tmdb_id_unique",
           "nullsNotDistinct": false,
-          "columns": ["tmdb_id"]
+          "columns": [
+            "tmdb_id"
+          ]
         }
       },
       "policies": {},
@@ -329,6 +333,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "last_seen_at": {
+          "name": "last_seen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -408,8 +419,12 @@
           "name": "screenings_venue_id_venues_id_fk",
           "tableFrom": "screenings",
           "tableTo": "venues",
-          "columnsFrom": ["venue_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "venue_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -417,8 +432,12 @@
           "name": "screenings_film_id_films_id_fk",
           "tableFrom": "screenings",
           "tableTo": "films",
-          "columnsFrom": ["film_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "film_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -428,7 +447,96 @@
         "screenings_source_source_ref_unique": {
           "name": "screenings_source_source_ref_unique",
           "nullsNotDistinct": false,
-          "columns": ["source", "source_ref"]
+          "columns": [
+            "source",
+            "source_ref"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.venue_sources": {
+      "name": "venue_sources",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "venue_sources_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "venue_id": {
+          "name": "venue_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_ref": {
+          "name": "source_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "venue_sources_venue_id_venues_id_fk": {
+          "name": "venue_sources_venue_id_venues_id_fk",
+          "tableFrom": "venue_sources",
+          "tableTo": "venues",
+          "columnsFrom": [
+            "venue_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "venue_sources_source_source_ref_unique": {
+          "name": "venue_sources_source_source_ref_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "source",
+            "source_ref"
+          ]
+        },
+        "venue_sources_venue_id_source_unique": {
+          "name": "venue_sources_venue_id_source_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "venue_id",
+            "source"
+          ]
         }
       },
       "policies": {},
@@ -498,18 +606,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source_ref": {
-          "name": "source_ref",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -532,12 +628,9 @@
         "venues_slug_unique": {
           "name": "venues_slug_unique",
           "nullsNotDistinct": false,
-          "columns": ["slug"]
-        },
-        "venues_source_source_ref_unique": {
-          "name": "venues_source_source_ref_unique",
-          "nullsNotDistinct": false,
-          "columns": ["source", "source_ref"]
+          "columns": [
+            "slug"
+          ]
         }
       },
       "policies": {},
@@ -549,7 +642,11 @@
     "public.ingest_run_status": {
       "name": "ingest_run_status",
       "schema": "public",
-      "values": ["running", "succeeded", "failed"]
+      "values": [
+        "running",
+        "succeeded",
+        "failed"
+      ]
     }
   },
   "schemas": {},

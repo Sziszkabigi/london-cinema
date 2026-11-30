@@ -67,6 +67,12 @@ See `README.md` and `docs/decisions/`. Key rules:
   pure functions tested against saved fixtures.
 - Validate all external data with Zod at the boundary.
 - Store times in UTC (`timestamptz`) and display them in `Europe/London`.
+- Data model and ingestion must follow `docs/decisions/0002-data-model-and-sync.md`:
+  - curated venues mapped through `venue_sources`
+  - one authoritative source per venue
+  - range-limited deletion, with a safety guard
+  - flags: `true` = reported, `false` = not indicated
+  - planned TMDB fields and ticket prices (later migrations)
 - Read the relevant `src/<module>/README.md` before working in a module.
 
 ## Data sources

@@ -24,3 +24,21 @@ check for new data → retrieve → validate (Zod) → transform → enrich (TMD
 - The website (`src/app`) must never import from `ingest`.
 - Network access happens only in source clients and enrichers. Transforms are
   pure.
+
+**Sync rules** (full detail and reasons in
+[ADR 0002](../../docs/decisions/0002-data-model-and-sync.md))
+
+- Venues come from `src/config/venues.ts`. Sources map to them through
+  `venue_sources`, and never create venues themselves.
+- Each venue has **one authoritative listings source** at a time.
+- Each venue is synced in one transaction: upsert screenings on
+  `(source, source_ref)` and set `last_seen_at`. Then delete screenings
+  **within the incoming date range** (run start → latest incoming
+  `starts_at`) that are unseen in this run or belong to another source (e.g.
+  after switching a venue's source).
+- Never delete past screenings or ones beyond the incoming range. A separate
+  cleanup removes old past screenings.
+- Safety guard: if a venue's incoming data is empty or suspiciously small,
+  skip deletions and record a warning on `ingest_runs`.
+- Flags (`sold_out`, accessibility): `true` = reported by the source,
+  `false` = not indicated.

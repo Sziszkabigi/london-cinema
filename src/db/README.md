@@ -5,7 +5,12 @@ The database schema (Drizzle ORM) and the database client.
 - `client.ts`: `getDb()` returns the shared Drizzle instance (one connection
   pool per process). Scripts must call `closeDb()` when finished.
 - `check.ts`: `pnpm db:check` connects and prints the server details.
-- `schema.ts` (Step 2c): table definitions.
+- `schema.ts`: table definitions and naming conventions.
+
+**Tables:** `venues` (curated) ─< `venue_sources` (each source's venue id),
+`venues` ─< `screenings` >─ `films`, and `ingest_runs` (a run log). Identity
+rules, flag semantics and the sync policy are in
+[ADR 0002](../../docs/decisions/0002-data-model-and-sync.md).
 
 **Rules**
 
