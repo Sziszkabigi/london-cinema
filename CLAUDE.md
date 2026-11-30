@@ -42,7 +42,7 @@ pnpm db:down      # stop it (data kept in the `london-cinema_db-data` volume)
 pnpm db:check     # connect using the app's config and print server details
 pnpm db:generate  # write a SQL migration from changes in src/db/schema.ts (no DB access)
 pnpm db:migrate   # apply pending migrations; ask the user before running
-pnpm db:studio    # browse the database in a local web UI
+pnpm db:studio    # browse the database in a local web UI (server bound to 127.0.0.1:4983 on purpose)
 ```
 
 - The local database runs in Docker as Compose project `london-cinema`. The user

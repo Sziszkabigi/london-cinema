@@ -19,7 +19,7 @@
     "db:check": "tsx --env-file-if-exists=.env.local src/db/check.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio --host 127.0.0.1"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",
