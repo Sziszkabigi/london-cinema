@@ -89,18 +89,22 @@ To reset the local database completely (this deletes all local data), run
 
 ### Scripts
 
-| Command          | What it does                                  |
-| ---------------- | --------------------------------------------- |
-| `pnpm dev`       | Start the development server                  |
-| `pnpm build`     | Production build                              |
-| `pnpm lint`      | ESLint                                        |
-| `pnpm typecheck` | TypeScript type check                         |
-| `pnpm test`      | Run tests once (`pnpm test:watch` to watch)   |
-| `pnpm format`    | Format all files with Prettier                |
-| `pnpm check`     | Lint, type check, format check and tests      |
-| `pnpm db:up`     | Start the local database and wait until ready |
-| `pnpm db:down`   | Stop the local database (data is kept)        |
-| `pnpm db:logs`   | Follow the local database's logs              |
+| Command            | What it does                                  |
+| ------------------ | --------------------------------------------- |
+| `pnpm dev`         | Start the development server                  |
+| `pnpm build`       | Production build                              |
+| `pnpm lint`        | ESLint                                        |
+| `pnpm typecheck`   | TypeScript type check                         |
+| `pnpm test`        | Run tests once (`pnpm test:watch` to watch)   |
+| `pnpm format`      | Format all files with Prettier                |
+| `pnpm check`       | Lint, type check, format check and tests      |
+| `pnpm db:up`       | Start the local database and wait until ready |
+| `pnpm db:down`     | Stop the local database (data is kept)        |
+| `pnpm db:logs`     | Follow the local database's logs              |
+| `pnpm db:check`    | Check the app can connect to the database     |
+| `pnpm db:generate` | Generate a SQL migration from schema changes  |
+| `pnpm db:migrate`  | Apply pending migrations                      |
+| `pnpm db:studio`   | Browse the database in a local web UI         |
 
 ## Data and attribution
 

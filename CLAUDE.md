@@ -39,12 +39,20 @@ pnpm format       # Prettier, write
 pnpm build        # production build
 pnpm db:up        # start local PostgreSQL 18 (Docker, 127.0.0.1:5433), waits until healthy
 pnpm db:down      # stop it (data kept in the `london-cinema_db-data` volume)
+pnpm db:check     # connect using the app's config and print server details
+pnpm db:generate  # write a SQL migration from changes in src/db/schema.ts (no DB access)
+pnpm db:migrate   # apply pending migrations; ask the user before running
+pnpm db:studio    # browse the database in a local web UI
 ```
 
 - The local database runs in Docker as Compose project `london-cinema`. The user
   also has other projects' containers (e.g. `mu2-*`). Never touch those, and
   never run destructive Docker commands (`down -v`, `volume rm`, `system prune`)
   without asking.
+- Schema changes always go through migrations: edit `src/db/schema.ts`, run
+  `pnpm db:generate`, let the user review the SQL in `drizzle/`, then migrate.
+  Never use `drizzle-kit push`, and never edit a migration that has already
+  been applied.
 - There's no `psql` on the host. Use
   `docker compose exec db psql -U london_cinema -d london_cinema`.
 

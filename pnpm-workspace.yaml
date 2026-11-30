@@ -2,6 +2,7 @@
 # binaries, so the scripts are unnecessary). pnpm 10 blocks install scripts by
 # default as a supply-chain safety measure.
 ignoredBuiltDependencies:
+  - esbuild
   - sharp
   - unrs-resolver
 

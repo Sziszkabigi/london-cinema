@@ -11,7 +11,5 @@ export default defineConfig({
     // environment (jsdom) only when we start testing React components.
     environment: "node",
     include: ["src/**/*.test.ts"],
-    // No tests exist yet; remove this once the first real test is added.
-    passWithNoTests: true,
   },
 });
