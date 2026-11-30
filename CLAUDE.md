@@ -75,6 +75,18 @@ See `README.md` and `docs/decisions/`. Key rules:
   - flags: `true` = reported, `false` = not indicated
   - planned TMDB fields and ticket prices (later migrations)
 - Read the relevant `src/<module>/README.md` before working in a module.
+- UI design: a dark, elegant, minimal cinema look.
+  - Colours: background #101114, surface #1C1E24, text #F5F3EF and #9CA3AF,
+    gold #E5B65C, all used through tokens in `src/app/globals.css`.
+  - Fonts: Playfair Display for headings (`font-display`), Inter for
+    everything else.
+  - No heavy gradients or shadows.
+  - Must work on mobile (from 320px), tablet and desktop.
+  - See `src/components/README.md`.
+- UI behaviour:
+  - Filters and dates live in the URL (`searchParams`).
+  - Booking links open in a new tab, announced to screen readers.
+  - Today's screenings that have already started are hidden.
 
 ## Data sources
 

@@ -1,1 +1,42 @@
 @import "tailwindcss";
+
+/*
+ * Design tokens: the single source of truth for colours and fonts.
+ * Tailwind turns each token into utilities, e.g. --color-surface → bg-surface,
+ * text-surface, border-surface. Components use these names, never hex codes.
+ */
+@theme {
+  /* Palette */
+  --color-background: #101114; /* page background */
+  --color-surface: #1c1e24; /* cards and panels */
+  --color-line: #2a2d35; /* subtle borders and dividers */
+  --color-foreground: #f5f3ef; /* primary text */
+  --color-muted: #9ca3af; /* secondary text */
+  --color-gold: #e5b65c; /* accent: active states, highlights, focus */
+}
+
+/* Fonts are loaded by next/font in layout.tsx, which sets these variables. */
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-playfair), ui-serif, Georgia, serif;
+}
+
+@layer base {
+  html {
+    /* Dark native UI (scrollbars, form controls) to match the palette. */
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+
+  /* One clear, consistent keyboard focus style across the site. */
+  :focus-visible {
+    @apply rounded-sm outline-2 outline-offset-2 outline-gold;
+  }
+
+  ::selection {
+    @apply bg-gold text-background;
+  }
+}

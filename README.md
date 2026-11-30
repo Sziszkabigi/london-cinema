@@ -15,6 +15,10 @@ where a film is showing, and a direct link to book.
   (IMAX, 35mm, subtitled, relaxed, ...)
 - **Search** by film title
 - **Booking links** to the cinema's own site
+- **Later: postcode search.** Find cinemas near a UK postcode. Our server looks
+  the postcode up with [postcodes.io](https://postcodes.io) (free, open
+  government data) and sorts venues by distance, using the coordinates
+  already stored for each venue.
 
 The first version covers the major chains (Cineworld, Odeon, Vue, Picturehouse
 and Everyman). Independent cinemas come next.
