@@ -8,6 +8,13 @@
       "when": 1796052354898,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796054239700,
+      "tag": "0001_add_venue_area",
+      "breakpoints": true
     }
   ]
 }

@@ -17,6 +17,7 @@
  * then `pnpm db:migrate`.
  */
 import { sql } from "drizzle-orm";
+import type { AreaId } from "@/domain/areas";
 import {
   boolean,
   doublePrecision,
@@ -88,6 +89,13 @@ export const venues = pgTable(
     name: text().notNull(),
     /** Chain identifier ("cineworld", "odeon", ...); null for independents. */
     chain: text(),
+    /**
+     * London area id ("west-end", "kings-cross", ...), used for the location
+     * filter. Labels live in src/domain/areas.ts. The `AreaId` type stops code
+     * from writing unknown areas. Nullable so a venue without an area assigned
+     * yet doesn't block ingestion; it just won't appear under any area.
+     */
+    area: text().$type<AreaId>(),
     address: text().notNull(),
     /** Coordinates for maps and "near me". Nullable: not every source has them. */
     latitude: doublePrecision(),

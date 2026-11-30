@@ -15,6 +15,9 @@ The database schema (Drizzle ORM) and the database client.
   - Re-runnable: venues and films are upserted by slug, and `seed` screenings
     are replaced. Rows from other sources are never touched.
 
+**Migrations:** `0000_init` (all tables), `0001_add_venue_area` (`venues.area`,
+a nullable area id; see `src/domain/areas.ts`).
+
 **Tables:** `venues` (curated) ─< `venue_sources` (each source's venue id),
 `venues` ─< `screenings` >─ `films`, and `ingest_runs` (a run log). Identity
 rules, flag semantics and the sync policy are in

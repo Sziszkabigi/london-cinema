@@ -66,7 +66,10 @@ See `README.md` and `docs/decisions/`. Key rules:
 - `src/domain` is pure and framework-free, and imports nothing else from `src/`.
 - Data sources implement a shared `ListingsSource` interface. Transforms are
   pure functions tested against saved fixtures.
-- Validate all external data with Zod at the boundary.
+- Validate all external data with Zod at the boundary. That includes URL
+  parameters: drop invalid values, never throw.
+- Query modules in `src/queries` start with `import "server-only"` and take
+  `now` as a parameter. See `src/queries/README.md`.
 - Store times in UTC (`timestamptz`) and display them in `Europe/London`.
 - Data model and ingestion must follow `docs/decisions/0002-data-model-and-sync.md`:
   - curated venues mapped through `venue_sources`

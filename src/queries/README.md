@@ -1,9 +1,26 @@
 # queries
 
-Read-only database queries used by the website, e.g. "screenings for a date"
-or "a film with its upcoming screenings".
+Read-only database queries used by the website. Pages call these instead of
+writing SQL.
+
+- `whats-on.ts`:
+  - `getWhatsOn(filters, now)`: one London day's screenings matching the
+    filters, grouped film → cinema → showtimes.
+  - `getWhatsOnFilterOptions(date, now)`: the cinemas, areas and formats that
+    actually have screenings that day.
+- `escape-like.ts`: escapes `%` and `_` in search text for `ILIKE`.
 
 **Rules**
 
+- Every query module starts with `import "server-only"`. Importing it from a
+  Client Component then fails the build, so database code can't reach the
+  browser. To run a query module outside Next.js (e.g. a check script), use
+  `tsx --conditions=react-server`.
 - Read-only: no inserts, updates or deletes (writes belong to `ingest`).
-- Return `domain` types, so pages never depend on the database's table shapes.
+- Return `domain` types, so pages never depend on table shapes.
+- Take `now` as a parameter instead of reading the clock inside, so results
+  are predictable and testable.
+- Put the logic in pure, unit-tested functions in `src/domain`: time windows
+  (`screeningWindow`) and grouping (`groupFilmListings`). Keep the SQL simple
+  and index-friendly: filter on a `starts_at` range, never on expressions like
+  `extract(hour ...)`.

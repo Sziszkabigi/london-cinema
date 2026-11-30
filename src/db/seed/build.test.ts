@@ -23,6 +23,14 @@ describe("seed data integrity", () => {
     }
   });
 
+  test("venues cover several areas, with more than one venue in some", () => {
+    const perArea = new Map<string, number>();
+    for (const v of SEED_VENUES)
+      perArea.set(v.area, (perArea.get(v.area) ?? 0) + 1);
+    expect(perArea.size).toBeGreaterThanOrEqual(3);
+    expect(Math.max(...perArea.values())).toBeGreaterThan(1);
+  });
+
   test("venue and film slugs and TMDB ids are unique", () => {
     const unique = <T>(values: T[]) => new Set(values).size === values.length;
     expect(unique(SEED_VENUES.map((v) => v.slug))).toBe(true);
