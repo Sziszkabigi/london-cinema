@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   dayOptions,
+  describeDay,
   formatLondonTime,
   formatRuntime,
   sharedNote,
@@ -47,6 +48,19 @@ describe("dayOptions", () => {
     ]);
     expect(days[2].dayMonth).toBe("2 Dec");
     expect(days[2].fullLabel).toBe("Wednesday 2 December");
+  });
+});
+
+describe("describeDay", () => {
+  test("Today, Tomorrow, then the full date", () => {
+    expect(describeDay("2026-11-30", "2026-11-30")).toEqual({
+      label: "Today",
+      fullLabel: "Monday 30 November",
+    });
+    expect(describeDay("2026-12-01", "2026-11-30").label).toBe("Tomorrow");
+    expect(describeDay("2026-12-02", "2026-11-30").label).toBe(
+      "Wednesday 2 December",
+    );
   });
 });
 

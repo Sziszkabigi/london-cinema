@@ -14,6 +14,12 @@ helpers such as converting times to London time.
   range and hides screenings that have already started.
 - `whats-on-filters.ts`: validating URL parameters (invalid values are dropped,
   never errors) and building URLs from filters (`whatsOnHref`).
+- `film-screenings.ts`: `FilmDetails` and `groupScreeningsByDay`, which groups
+  by London date (so a 23:30 BST screening stays on its day), then cinema,
+  then time.
+- `display.ts`: how things are shown: London times, runtimes, day labels
+  (`dayOptions`, `describeDay`), badges and shared notes.
+- `slug.ts`: `isSlug`, the URL slug format check, used before any lookup.
 - `areas.ts`: area ids (stored in `venues.area` and used in URLs) and their
   display labels. Add new areas here.
 - `formats.ts`: display labels for format ids ("dolby-cinema" → "Dolby

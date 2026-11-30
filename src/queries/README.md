@@ -10,6 +10,13 @@ writing SQL.
   - `getWhatsOnFilterOptions(filters, now)`: the cinemas, areas and formats
     that actually have screenings that day, plus the currently selected
     values, so a dropdown never hides an active filter.
+- `film.ts`:
+  - `getFilmBySlug(slug)`: wrapped in React's `cache()`, so a page and its
+    `generateMetadata` share one query per request.
+  - `getUpcomingScreenings(filmId, now)`: every future screening, grouped by
+    London date, then cinema.
+- `columns.ts`: the shared column selections (film, venue, showtime) that
+  match the domain types. Add new columns here and every query gets them.
 - `escape-like.ts`: escapes `%` and `_` in search text for `ILIKE`.
 
 **Rules**

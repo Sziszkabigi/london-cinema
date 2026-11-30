@@ -5,33 +5,54 @@ import type { FilmSummary } from "@/domain/listings";
  * copyright questions). In Phase 5 this component will show the TMDB poster
  * when `posterPath` is set. Its props stay the same, so pages won't change.
  *
- * It fills the width of its container. At small sizes (mobile) it shows the
- * title's initial; from the sm breakpoint, the full title and year.
+ * It fills the width of its container.
+ * - `size="small"` (listing cards): on mobile, where it's tiny, it shows the
+ *   title's initial; from the sm breakpoint, the full title and year.
+ * - `size="large"` (film page): the full title and year at every size.
  *
  * Decorative: the film title is always shown as text next to it, so screen
  * readers skip the poster.
  */
 export function FilmPoster({
   film,
+  size = "small",
   className = "",
 }: {
   film: Pick<FilmSummary, "title" | "releaseYear">;
+  size?: "small" | "large";
   className?: string;
 }) {
+  const isLarge = size === "large";
+  // Classes for the title and year: always visible when large, otherwise
+  // only from sm up.
+  const fullDetails = isLarge ? "block" : "hidden sm:block";
+
   return (
     <div
       aria-hidden
-      className={`flex aspect-[2/3] w-full flex-col items-center justify-center gap-2 overflow-hidden rounded-md border border-line bg-background p-2 text-center ${className}`}
+      className={`flex aspect-[2/3] w-full flex-col items-center justify-center overflow-hidden rounded-md border border-line bg-background text-center ${
+        isLarge ? "gap-3 p-4" : "gap-2 p-2"
+      } ${className}`}
     >
-      <span className="h-px w-5 bg-gold/60 sm:w-6" />
-      <span className="font-display text-2xl text-foreground/90 sm:hidden">
-        {posterInitial(film.title)}
-      </span>
-      <span className="line-clamp-4 hidden font-display text-sm leading-snug text-foreground/90 sm:block">
+      <span className={`h-px bg-gold/60 ${isLarge ? "w-10" : "w-5 sm:w-6"}`} />
+      {!isLarge && (
+        <span className="font-display text-2xl text-foreground/90 sm:hidden">
+          {posterInitial(film.title)}
+        </span>
+      )}
+      <span
+        className={`line-clamp-4 font-display leading-snug text-foreground/90 ${fullDetails} ${
+          isLarge ? "text-lg sm:text-2xl" : "text-sm"
+        }`}
+      >
         {film.title}
       </span>
       {film.releaseYear && (
-        <span className="hidden text-[10px] tracking-widest text-muted sm:block">
+        <span
+          className={`tracking-widest text-muted ${fullDetails} ${
+            isLarge ? "text-xs" : "text-[10px]"
+          }`}
+        >
           {film.releaseYear}
         </span>
       )}

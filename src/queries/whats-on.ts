@@ -24,6 +24,11 @@ import type {
 } from "@/domain/whats-on-filters";
 import { getDb } from "@/db/client";
 import { films, screenings, venues } from "@/db/schema";
+import {
+  filmSummaryColumns,
+  showtimeColumns,
+  venueSummaryColumns,
+} from "./columns";
 import { escapeLikePattern } from "./escape-like";
 
 /**
@@ -71,34 +76,9 @@ export async function getWhatsOn(
   // nested objects makes Drizzle return them in the ShowtimeRow shape.
   const rows = await getDb()
     .select({
-      film: {
-        slug: films.slug,
-        title: films.title,
-        releaseYear: films.releaseYear,
-        runtimeMinutes: films.runtimeMinutes,
-        certificate: films.certificate,
-        posterPath: films.posterPath,
-      },
-      venue: {
-        slug: venues.slug,
-        name: venues.name,
-        chain: venues.chain,
-        area: venues.area,
-      },
-      showtime: {
-        id: screenings.id,
-        startsAt: screenings.startsAt,
-        screen: screenings.screen,
-        bookingUrl: screenings.bookingUrl,
-        soldOut: screenings.soldOut,
-        formats: screenings.formats,
-        subtitled: screenings.subtitled,
-        audioDescribed: screenings.audioDescribed,
-        hardOfHearing: screenings.hardOfHearing,
-        relaxed: screenings.relaxed,
-        babyFriendly: screenings.babyFriendly,
-        notes: screenings.notes,
-      },
+      film: filmSummaryColumns,
+      venue: venueSummaryColumns,
+      showtime: showtimeColumns,
     })
     .from(screenings)
     .innerJoin(films, eq(films.id, screenings.filmId))

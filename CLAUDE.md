@@ -74,6 +74,14 @@ See `README.md` and `docs/decisions/`. Key rules:
   parameters: drop invalid values, never throw.
 - Query modules in `src/queries` start with `import "server-only"` and take
   `now` as a parameter. See `src/queries/README.md`.
+- Pages that depend on the current time but read no `searchParams`, cookies or
+  headers must call `await connection()` (from `next/server`) first.
+  Otherwise Next.js may prerender them once and serve stale screenings.
+- Dynamic routes:
+  - Validate params (e.g. `isSlug`) before querying, and call `notFound()`
+    for unknown items, which gives a real 404 status.
+  - Use the generated `PageProps<"/route/[param]">` types. `pnpm typecheck`
+    runs `next typegen` first, so they exist even on a fresh checkout.
 - Store times in UTC (`timestamptz`) and display them in `Europe/London`.
 - Data model and ingestion must follow `docs/decisions/0002-data-model-and-sync.md`:
   - curated venues mapped through `venue_sources`

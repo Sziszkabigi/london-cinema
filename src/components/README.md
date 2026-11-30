@@ -7,6 +7,8 @@ Reusable React UI components (screening lists, film cards, filters, ...).
   `EmptyState`, `Badge`.
 - `films/`: `FilmPoster` (a typographic placeholder until TMDB posters arrive
   in Phase 5) and `FilmMeta` (year · runtime · certificate).
+  - `size="small"` shows an initial on mobile (listing cards).
+  - `size="large"` always shows the title (film page).
 - `listings/`: the What's on building blocks:
   - `SearchBar` and `FilterBar` (client): real GET forms that work without
     JavaScript. With JavaScript, they navigate client-side to the canonical

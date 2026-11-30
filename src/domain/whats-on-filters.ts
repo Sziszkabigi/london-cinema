@@ -14,6 +14,7 @@
  */
 import { type AreaId, isAreaId } from "./areas";
 import { addDays } from "./london-time";
+import { isSlug } from "./slug";
 import { isTimeOfDay, type TimeOfDay } from "./time-of-day";
 
 /** How many days can be selected: today plus the next 13. */
@@ -45,9 +46,6 @@ export type WhatsOnFilterOptions = {
 /** What Next.js passes to a page as `searchParams` (after awaiting it). */
 export type RawSearchParams = Record<string, string | string[] | undefined>;
 
-const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const SLUG_MAX_LENGTH = 100;
-
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 const SEARCH_MAX_LENGTH = 100;
@@ -73,11 +71,7 @@ function parseSearch(value: string | undefined): string | undefined {
 }
 
 function parseSlug(value: string | undefined): string | undefined {
-  return value !== undefined &&
-    value.length <= SLUG_MAX_LENGTH &&
-    SLUG.test(value)
-    ? value
-    : undefined;
+  return isSlug(value) ? value : undefined;
 }
 
 /** True when anything besides the date narrows the results. */

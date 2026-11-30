@@ -81,6 +81,20 @@ export function dayOptions(today: string, count: number): DayOption[] {
 }
 
 /**
+ * A heading for a date relative to today: "Today", "Tomorrow", or
+ * "Wednesday 2 December". `fullLabel` always has the full date.
+ */
+export function describeDay(
+  date: string,
+  today: string,
+): { label: string; fullLabel: string } {
+  const fullLabel = fullDate.format(asUtcDate(date));
+  if (date === today) return { label: "Today", fullLabel };
+  if (date === addDays(today, 1)) return { label: "Tomorrow", fullLabel };
+  return { label: fullLabel, fullLabel };
+}
+
+/**
  * The note shared by every showtime in a group (e.g. all of a cinema's
  * Parasite screenings are "Korean with English subtitles"), or null. A shared
  * note is shown once for the group rather than repeated on every time.
