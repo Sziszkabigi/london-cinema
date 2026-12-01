@@ -1,0 +1,100 @@
+{
+  "measuredAt": "2026-12-01T19:11:45.190Z",
+  "base": "http://localhost:3001",
+  "pages": [
+    {
+      "label": "whats-on today",
+      "path": "/",
+      "status": 200,
+      "ms": 63.87883399999998,
+      "htmlBytes": 1667901,
+      "gzipBytes": 89886,
+      "reactDataShare": 0.5797184605081477,
+      "elements": 7767
+    },
+    {
+      "label": "whats-on tomorrow",
+      "path": "/?date=2026-12-02",
+      "status": 200,
+      "ms": 171.520084,
+      "htmlBytes": 5253841,
+      "gzipBytes": 237370,
+      "reactDataShare": 0.5767165393851851,
+      "elements": 22506
+    },
+    {
+      "label": "films list",
+      "path": "/films",
+      "status": 200,
+      "ms": 138.04616600000008,
+      "htmlBytes": 2425289,
+      "gzipBytes": 100290,
+      "reactDataShare": 0.6135301813515832,
+      "elements": 13740
+    },
+    {
+      "label": "cinemas list",
+      "path": "/cinemas",
+      "status": 200,
+      "ms": 7.466916999999739,
+      "htmlBytes": 131255,
+      "gzipBytes": 12729,
+      "reactDataShare": 0.5966477467525046,
+      "elements": 711
+    },
+    {
+      "label": "whats-on busiest day",
+      "path": "/?date=2026-12-05",
+      "status": 200,
+      "ms": 199.84512500000028,
+      "htmlBytes": 5887876,
+      "gzipBytes": 266247,
+      "reactDataShare": 0.5778593163307107,
+      "elements": 25495
+    },
+    {
+      "label": "film page (default)",
+      "path": "/films/avengers-doomsday-1003596",
+      "status": 200,
+      "ms": 501.8705829999999,
+      "htmlBytes": 16359980,
+      "gzipBytes": 533565,
+      "reactDataShare": 0.5749427566537367,
+      "elements": 63067
+    },
+    {
+      "label": "film busiest film-day",
+      "path": "/films/avengers-doomsday-1003596?date=2026-12-16",
+      "status": 200,
+      "ms": 497.77966599999945,
+      "htmlBytes": 16360029,
+      "gzipBytes": 533560,
+      "reactDataShare": 0.5749440297446905,
+      "elements": 63067
+    },
+    {
+      "label": "film page (small)",
+      "path": "/films/a-long-winter-1534221",
+      "status": 200,
+      "ms": 10.870624999999563,
+      "htmlBytes": 111915,
+      "gzipBytes": 8850,
+      "reactDataShare": 0.5851941205379082,
+      "elements": 461
+    },
+    {
+      "label": "cinema busiest tomorrow",
+      "path": "/cinemas/vue-westfield-stratford-city?date=2026-12-02",
+      "status": 200,
+      "ms": 21.18187500000022,
+      "htmlBytes": 335624,
+      "gzipBytes": 19208,
+      "reactDataShare": 0.5845797678354349,
+      "elements": 1402
+    }
+  ],
+  "javascript": {
+    "files": 9,
+    "gzipBytes": 182391
+  }
+}

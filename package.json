@@ -23,7 +23,8 @@
     "db:studio": "drizzle-kit studio --host 127.0.0.1",
     "db:seed": "tsx --env-file-if-exists=.env.local src/db/seed/index.ts",
     "db:seed:clear": "tsx --env-file-if-exists=.env.local src/db/seed/clear-cli.ts",
-    "ingest": "tsx --env-file-if-exists=.env.local src/ingest/cli.ts"
+    "ingest": "tsx --env-file-if-exists=.env.local src/ingest/cli.ts",
+    "measure": "tsx --env-file-if-exists=.env.local scripts/measure-pages.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",
