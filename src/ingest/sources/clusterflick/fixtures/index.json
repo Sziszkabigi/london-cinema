@@ -1,0 +1,68 @@
+{
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "terms": "https://clusterflick.com/data-licence/",
+  "generatedAt": "2026-12-01T08:56:32.597Z",
+  "releases": {
+    "data": {
+      "tag": "20261201.073517"
+    }
+  },
+  "venues": {
+    "odeon.co.uk-greenwich": {
+      "name": "ODEON Greenwich",
+      "type": "Cinema",
+      "groupName": "Odeon",
+      "address": "Bugsby Way, London, SE10 0QJ, UK",
+      "geo": {
+        "lat": 51.49074581697735,
+        "lon": 0.012738853746754953
+      },
+      "url": "https://www.odeon.co.uk/cinemas/greenwich",
+      "page": "https://clusterflick.com/venues/odeon-greenwich/",
+      "calendar": "/datasets/calendars/odeon.co.uk-greenwich.ics",
+      "data": "/datasets/venues/odeon.co.uk-greenwich.json"
+    },
+    "bfi.org.uk-southbank": {
+      "name": "BFI Southbank",
+      "type": "Cinema",
+      "groupName": "BFI",
+      "address": "Belvedere Road, South Bank, London, SE1 8XT, UK",
+      "geo": {
+        "lat": 51.50661723132389,
+        "lon": -0.11579438330226112
+      },
+      "url": "https://whatson.bfi.org.uk/Online/default.asp",
+      "page": "https://clusterflick.com/venues/bfi-southbank/",
+      "calendar": "/datasets/calendars/bfi.org.uk-southbank.ics",
+      "data": "/datasets/venues/bfi.org.uk-southbank.json"
+    },
+    "princecharlescinema.com": {
+      "name": "Prince Charles Cinema",
+      "type": "Cinema",
+      "address": "7 Leicester Place, London, WC2H 7BY, UK",
+      "geo": {
+        "lat": 51.51149384362524,
+        "lon": -0.130186840699272
+      },
+      "url": "https://princecharlescinema.com",
+      "page": "https://clusterflick.com/venues/prince-charles-cinema/",
+      "calendar": "/datasets/calendars/princecharlescinema.com.ics",
+      "data": "/datasets/venues/princecharlescinema.com.json"
+    },
+    "picturehouses.com-the-ritzy": {
+      "name": "The Ritzy Picturehouse",
+      "type": "Cinema",
+      "groupName": "Picturehouse",
+      "address": "Brixton, Brixton Oval, Coldharbour Lane, London, SW2 1JG, UK",
+      "geo": {
+        "lat": 51.46127631998598,
+        "lon": -0.11500245811369787
+      },
+      "url": "https://www.picturehouses.com/cinema/the-ritzy",
+      "page": "https://clusterflick.com/venues/the-ritzy-picturehouse/",
+      "calendar": "/datasets/calendars/picturehouses.com-the-ritzy.ics",
+      "data": "/datasets/venues/picturehouses.com-the-ritzy.json"
+    }
+  }
+}

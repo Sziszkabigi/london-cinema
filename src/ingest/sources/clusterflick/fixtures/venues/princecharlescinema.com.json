@@ -1,0 +1,311 @@
+[
+  {
+    "category": "movie",
+    "overview": {
+      "actors": [],
+      "categories": [],
+      "classification": "12A",
+      "directors": [],
+      "duration": 5820000
+    },
+    "performances": [
+      {
+        "accessibility": {},
+        "bookingUrl": "https://princecharlescinema.com/prince-charles-cinema/booknow/31629016",
+        "format": {
+          "source": "35mm"
+        },
+        "notes": "",
+        "occasions": {},
+        "status": {
+          "soldOut": false
+        },
+        "time": 1802012400000
+      }
+    ],
+    "seen": 1794634367122,
+    "showingId": "princecharlescinema.com-1865247",
+    "themoviedb": {
+      "id": 4951
+    },
+    "title": "10 Things I Hate About You",
+    "url": "https://princecharlescinema.com/film/1865247/10-things-i-hate-about-you"
+  },
+  {
+    "category": "movie",
+    "overview": {
+      "actors": [],
+      "categories": [],
+      "classification": "U",
+      "directors": [],
+      "duration": 9600000
+    },
+    "performances": [
+      {
+        "accessibility": {},
+        "bookingUrl": "https://princecharlescinema.com/prince-charles-cinema/booknow/31628436",
+        "format": {
+          "source": "70mm"
+        },
+        "notes": "",
+        "occasions": {},
+        "status": {
+          "soldOut": false
+        },
+        "time": 1798489200000
+      },
+      {
+        "accessibility": {},
+        "bookingUrl": "https://princecharlescinema.com/prince-charles-cinema/booknow/31628437",
+        "format": {
+          "source": "70mm"
+        },
+        "notes": "",
+        "occasions": {},
+        "status": {
+          "soldOut": false
+        },
+        "time": 1798554300000
+      },
+      {
+        "accessibility": {},
+        "bookingUrl": "https://princecharlescinema.com/prince-charles-cinema/booknow/31628438",
+        "format": {
+          "source": "70mm"
+        },
+        "notes": "",
+        "occasions": {},
+        "status": {
+          "soldOut": false
+        },
+        "time": 1798662000000
+      }
+    ],
+    "seen": 1751259925855,
+    "showingId": "princecharlescinema.com-7260457",
+    "themoviedb": {
+      "id": 62
+    },
+    "title": "2001 : A Space Odyssey",
+    "url": "https://princecharlescinema.com/film/7260457/2001-a-space-odyssey"
+  },
+  {
+    "category": "multiple-movies",
+    "overview": {
+      "actors": [],
+      "categories": [],
+      "classification": "15",
+      "directors": [],
+      "duration": 16860000
+    },
+    "performances": [
+      {
+        "accessibility": {},
+        "bookingUrl": "https://princecharlescinema.com/prince-charles-cinema/booknow/31629004",
+        "format": {},
+        "notes": "4K",
+        "occasions": {},
+        "status": {
+          "soldOut": false
+        },
+        "time": 1801850400000
+      }
+    ],
+    "seen": 1794634367122,
+    "showingId": "princecharlescinema.com-4346120",
+    "themoviedbs": [
+      {
+        "id": 78
+      },
+      {
+        "id": 335984
+      }
+    ],
+    "title": "Blade Runner : Double Feature",
+    "url": "https://princecharlescinema.com/film/4346120/blade-runner-double-feature"
+  },
+  {
+    "category": "movie",
+    "overview": {
+      "actors": [],
+      "categories": [],
+      "classification": "PG",
+      "directors": [],
+      "duration": 5100000
+    },
+    "performances": [
+      {
+        "accessibility": {},
+        "bookingUrl": "https://princecharlescinema.com/prince-charles-cinema/booknow/31628499",
+        "format": {},
+        "notes": "Intro",
+        "occasions": {
+          "intro": true
+        },
+        "status": {
+          "soldOut": false
+        },
+        "time": 1796148900000
+      }
+    ],
+    "seen": 1790412143705,
+    "showingId": "princecharlescinema.com-31617545",
+    "themoviedb": {
+      "id": 49956
+    },
+    "title": "Funeral Parade presents \"The Long Day Closes\"",
+    "url": "https://princecharlescinema.com/film/31617545/funeral-parade-presents-the-long-day-closes"
+  },
+  {
+    "category": "shorts",
+    "overview": {
+      "actors": [],
+      "categories": [],
+      "classification": "18",
+      "directors": [],
+      "duration": 8100000
+    },
+    "performances": [
+      {
+        "accessibility": {},
+        "bookingUrl": "https://princecharlescinema.com/prince-charles-cinema/booknow/31628943",
+        "format": {},
+        "notes": "",
+        "occasions": {},
+        "status": {
+          "soldOut": false
+        },
+        "time": 1801773900000
+      }
+    ],
+    "seen": 1789101794459,
+    "showingId": "princecharlescinema.com-31617017",
+    "title": "Music Video Preservation Society",
+    "url": "https://princecharlescinema.com/film/31617017/music-video-preservation-society"
+  },
+  {
+    "category": "movie",
+    "overview": {
+      "actors": [],
+      "categories": [],
+      "classification": "18",
+      "directors": [],
+      "duration": 5520000
+    },
+    "performances": [
+      {
+        "accessibility": {},
+        "bookingUrl": "https://princecharlescinema.com/prince-charles-cinema/booknow/31628954",
+        "format": {},
+        "notes": "",
+        "occasions": {},
+        "status": {
+          "soldOut": false
+        },
+        "time": 1801946700000
+      },
+      {
+        "accessibility": {},
+        "bookingUrl": "https://princecharlescinema.com/prince-charles-cinema/booknow/31628956",
+        "format": {},
+        "notes": "",
+        "occasions": {},
+        "status": {
+          "soldOut": false
+        },
+        "time": 1802465400000
+      },
+      {
+        "accessibility": {},
+        "bookingUrl": "https://princecharlescinema.com/prince-charles-cinema/booknow/31628958",
+        "format": {},
+        "notes": "",
+        "occasions": {},
+        "status": {
+          "soldOut": false
+        },
+        "time": 1803156300000
+      }
+    ],
+    "seen": 1794504817523,
+    "showingId": "princecharlescinema.com-31617584",
+    "title": "Mystery B-Movie",
+    "url": "https://princecharlescinema.com/film/31617584/mystery-bmovie"
+  },
+  {
+    "category": "quiz",
+    "overview": {
+      "actors": [],
+      "categories": [],
+      "classification": "18",
+      "directors": [],
+      "duration": 8400000
+    },
+    "performances": [
+      {
+        "accessibility": {},
+        "bookingUrl": "https://princecharlescinema.com/film/31616848/prince-charles-cinema-film-quiz",
+        "format": {},
+        "notes": "",
+        "occasions": {},
+        "status": {
+          "soldOut": true
+        },
+        "time": 1796157000000
+      },
+      {
+        "accessibility": {},
+        "bookingUrl": "https://princecharlescinema.com/prince-charles-cinema/booknow/31629189",
+        "format": {},
+        "notes": "",
+        "occasions": {},
+        "status": {
+          "soldOut": false
+        },
+        "time": 1803501600000
+      }
+    ],
+    "seen": 1749373398159,
+    "showingId": "princecharlescinema.com-31616848",
+    "title": "Prince Charles Cinema Film Quiz",
+    "url": "https://princecharlescinema.com/film/31616848/prince-charles-cinema-film-quiz"
+  },
+  {
+    "category": "tv",
+    "overview": {
+      "actors": [],
+      "categories": [],
+      "classification": "18",
+      "directors": [],
+      "duration": 7200000
+    },
+    "performances": [
+      {
+        "accessibility": {},
+        "bookingUrl": "https://princecharlescinema.com/prince-charles-cinema/booknow/31627230",
+        "format": {},
+        "notes": "",
+        "occasions": {},
+        "status": {
+          "soldOut": false
+        },
+        "time": 1797540300000
+      },
+      {
+        "accessibility": {},
+        "bookingUrl": "https://princecharlescinema.com/prince-charles-cinema/booknow/31628874",
+        "format": {},
+        "notes": "",
+        "occasions": {},
+        "status": {
+          "soldOut": false
+        },
+        "time": 1801169100000
+      }
+    ],
+    "seen": 1749373398159,
+    "showingId": "princecharlescinema.com-11246659",
+    "title": "Solve Along A Murder She Wrote",
+    "url": "https://princecharlescinema.com/film/11246659/solve-along-a-murder-she-wrote"
+  }
+]

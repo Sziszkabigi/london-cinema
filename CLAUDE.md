@@ -133,6 +133,8 @@ See `README.md` and `docs/decisions/`. Key rules:
   - Filters and dates live in the URL (`searchParams`).
   - Booking links open in a new tab, announced to screen readers.
   - Today's screenings that have already started are hidden.
+  - Screen names/numbers are never shown (stored internally, optional, and
+    never part of a screening's identity; ADR 0003).
 
 ## Data sources
 

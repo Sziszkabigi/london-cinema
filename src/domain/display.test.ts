@@ -102,7 +102,6 @@ describe("showtimeBadges", () => {
   const base: Showtime = {
     id: 1,
     startsAt: new Date(),
-    screen: null,
     bookingUrl: null,
     soldOut: false,
     formats: [],

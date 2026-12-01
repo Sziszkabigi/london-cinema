@@ -23,10 +23,10 @@ describe("seed data integrity", () => {
     }
   });
 
-  test("venues cover several areas, with more than one venue in some", () => {
+  test("venues cover several neighbourhoods, with more than one venue in some", () => {
     const perArea = new Map<string, number>();
     for (const v of SEED_VENUES)
-      perArea.set(v.area, (perArea.get(v.area) ?? 0) + 1);
+      perArea.set(v.neighbourhood, (perArea.get(v.neighbourhood) ?? 0) + 1);
     expect(perArea.size).toBeGreaterThanOrEqual(3);
     expect(Math.max(...perArea.values())).toBeGreaterThan(1);
   });
@@ -62,7 +62,7 @@ describe("buildSeedScreenings", () => {
     const imax = screenings.find(
       (s) =>
         s.sourceRef ===
-        "cineworld-leicester-square/dune-part-two-2024/2026-11-30T20:45/IMAX",
+        "cineworld-leicester-square/dune-part-two-2024/2026-11-30T20:45/imax",
     );
     expect(imax?.startsAt.toISOString()).toBe("2026-11-30T20:45:00.000Z");
     expect(imax?.soldOut).toBe(true);

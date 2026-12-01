@@ -7,7 +7,7 @@ import { getDb } from "@/db/client";
 import { screenings, venues } from "@/db/schema";
 import { venueSummaryColumns } from "./columns";
 
-/** All venues for the Cinemas page (grouping by area happens in the domain). */
+/** All venues for the Cinemas page (grouping by region happens in the domain). */
 export async function listVenues(): Promise<VenueListItem[]> {
   return getDb()
     .select({ ...venueSummaryColumns, address: venues.address })

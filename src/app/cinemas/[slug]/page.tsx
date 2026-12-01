@@ -7,11 +7,15 @@ import { FilmListingCard } from "@/components/listings/film-listing-card";
 import { ListingsSkeleton } from "@/components/listings/listings-skeleton";
 import { Container } from "@/components/ui/container";
 import { EmptyState } from "@/components/ui/empty-state";
-import { areaLabel } from "@/domain/areas";
 import { describeDay } from "@/domain/display";
 import { addDays, londonDateOf, londonLocalToUtc } from "@/domain/london-time";
 import { isSlug } from "@/domain/slug";
-import { chainLabel, cinemaHref, mapUrl } from "@/domain/venues";
+import {
+  chainLabel,
+  cinemaHref,
+  mapUrl,
+  venueLocationLine,
+} from "@/domain/venues";
 import { DATE_RANGE_DAYS, first, parseDate } from "@/domain/whats-on-filters";
 import { getNextScreeningAt, getVenueBySlug } from "@/queries/cinemas";
 import { getWhatsOn } from "@/queries/whats-on";
@@ -49,6 +53,7 @@ export default async function CinemaPage({
   const now = new Date();
   const today = londonDateOf(now);
   const date = parseDate(first((await searchParams).date), today);
+  const location = venueLocationLine(venue);
 
   return (
     <Container className="space-y-10 py-10 sm:py-14">
@@ -69,9 +74,7 @@ export default async function CinemaPage({
           </h1>
         </div>
         <address className="space-y-0.5 text-base text-muted not-italic">
-          {venue.area && (
-            <p className="text-foreground/85">{areaLabel(venue.area)}</p>
-          )}
+          {location && <p className="text-foreground/85">{location}</p>}
           <p>{venue.address}</p>
         </address>
         <ul className="flex flex-wrap gap-3">

@@ -14,9 +14,9 @@ import {
   type SQL,
   sql,
 } from "drizzle-orm";
-import { areaLabel, type AreaId } from "@/domain/areas";
 import { formatLabel } from "@/domain/formats";
 import { type FilmListing, groupFilmListings } from "@/domain/listings";
+import { isRegionId, REGION_IDS, regionLabel } from "@/domain/regions";
 import { screeningWindow } from "@/domain/time-of-day";
 import type {
   WhatsOnFilterOptions,
@@ -90,7 +90,7 @@ export async function getWhatsOn(
 }
 
 /**
- * Choices for the filter controls: the cinemas, areas and formats that
+ * Choices for the filter controls: the cinemas, regions and formats that
  * actually have screenings on the chosen day (from now on), so options don't
  * lead to empty pages. Deliberately not narrowed by the other filters, which
  * keeps the controls stable while you change them.
@@ -106,7 +106,7 @@ export async function getWhatsOnFilterOptions(
   const window = screeningWindow({ date: filters.date, now });
   const db = getDb();
 
-  let venueRows: { slug: string; name: string; area: AreaId | null }[] = [];
+  let venueRows: { slug: string; name: string; area: string | null }[] = [];
   let formatIds: string[] = [];
 
   if (window) {
@@ -144,8 +144,11 @@ export async function getWhatsOnFilterOptions(
       .limit(1);
     if (selected) venueRows.push(selected);
   }
-  const areaIds = new Set(venueRows.flatMap((v) => (v.area ? [v.area] : [])));
-  if (filters.area) areaIds.add(filters.area);
+  // Only known region ids become options (a stale stored value is ignored).
+  const regionIds = new Set(
+    venueRows.flatMap((v) => (v.area && isRegionId(v.area) ? [v.area] : [])),
+  );
+  if (filters.area) regionIds.add(filters.area);
   if (filters.format && !formatIds.includes(filters.format)) {
     formatIds.push(filters.format);
   }
@@ -155,9 +158,11 @@ export async function getWhatsOnFilterOptions(
     cinemas: venueRows
       .map(({ slug, name }) => ({ slug, name }))
       .sort((a, b) => byLabel.compare(a.name, b.name)),
-    areas: [...areaIds]
-      .map((id) => ({ id, label: areaLabel(id) }))
-      .sort((a, b) => byLabel.compare(a.label, b.label)),
+    // Regions in their geographic order, like the Cinemas page.
+    areas: REGION_IDS.filter((id) => regionIds.has(id)).map((id) => ({
+      id,
+      label: regionLabel(id),
+    })),
     formats: formatIds
       .map((id) => ({ id, label: formatLabel(id) }))
       .sort((a, b) => byLabel.compare(a.label, b.label)),

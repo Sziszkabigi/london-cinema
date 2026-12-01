@@ -1,7 +1,8 @@
 /**
- * Cinemas: list items, details, grouping by area, and outbound links.
+ * Cinemas: list items, details, grouping by region, location labels and
+ * outbound links.
  */
-import { AREA_IDS, type AreaId, areaLabel } from "./areas";
+import { REGION_IDS, type RegionId, regionLabel } from "./regions";
 import type { VenueSummary } from "./listings";
 
 /** Display names for chain ids; venues without a chain are independents. */
@@ -34,9 +35,9 @@ export type VenueDetails = VenueListItem & {
   websiteUrl: string | null;
 };
 
-export type AreaGroup = {
-  /** null collects venues without an area. */
-  area: AreaId | null;
+export type RegionGroup = {
+  /** null collects venues without a region. */
+  region: RegionId | null;
   label: string;
   venues: VenueListItem[];
 };
@@ -44,31 +45,62 @@ export type AreaGroup = {
 const byName = new Intl.Collator("en-GB", { sensitivity: "base" });
 
 /**
- * Groups venues by area for the Cinemas page. Areas are ordered by label,
- * venues by name, and venues without an area come last under "Other areas".
+ * Groups venues by region for the Cinemas page. Regions follow a fixed,
+ * geographic order (Central, North, North West, East, South East, South
+ * West, West), venues are sorted by name, and venues without a known region
+ * come last under "Other areas".
  */
-export function groupVenuesByArea(venues: VenueListItem[]): AreaGroup[] {
-  const groups = new Map<AreaId | null, VenueListItem[]>();
+export function groupVenuesByRegion(venues: VenueListItem[]): RegionGroup[] {
+  const groups = new Map<RegionId | null, VenueListItem[]>();
   for (const venue of venues) {
-    const list = groups.get(venue.area) ?? [];
+    // Treat an unknown stored value like a missing one, never as a group.
+    const region =
+      venue.area !== null && REGION_IDS.includes(venue.area)
+        ? venue.area
+        : null;
+    const list = groups.get(region) ?? [];
     list.push(venue);
-    groups.set(venue.area, list);
+    groups.set(region, list);
   }
 
-  const known = AREA_IDS.filter((id) => groups.has(id))
-    .map((id) => ({ area: id, label: areaLabel(id) }))
-    .sort((a, b) => byName.compare(a.label, b.label));
-  const ordered: { area: AreaId | null; label: string }[] = groups.has(null)
-    ? [...known, { area: null, label: "Other areas" }]
-    : known;
+  const ordered: { region: RegionId | null; label: string }[] =
+    REGION_IDS.filter((id) => groups.has(id)).map((id) => ({
+      region: id,
+      label: regionLabel(id),
+    }));
+  if (groups.has(null)) ordered.push({ region: null, label: "Other areas" });
 
-  return ordered.map(({ area, label }) => ({
-    area,
+  return ordered.map(({ region, label }) => ({
+    region,
     label,
-    venues: [...(groups.get(area) ?? [])].sort((a, b) =>
+    venues: [...(groups.get(region) ?? [])].sort((a, b) =>
       byName.compare(a.name, b.name),
     ),
   }));
+}
+
+/**
+ * Short place label shown next to a venue's name in listings, e.g.
+ * "Greenwich". Falls back to the region ("Central") when there's no
+ * neighbourhood, or null when neither is known.
+ */
+export function venuePlaceLabel(
+  venue: Pick<VenueSummary, "area" | "neighbourhood">,
+): string | null {
+  if (venue.neighbourhood) return venue.neighbourhood;
+  return venue.area ? regionLabel(venue.area) : null;
+}
+
+/**
+ * Fuller location for a cinema's own page, e.g. "Greenwich, South East
+ * London". Either part may be missing; null when both are.
+ */
+export function venueLocationLine(
+  venue: Pick<VenueSummary, "area" | "neighbourhood">,
+): string | null {
+  const region = venue.area ? `${regionLabel(venue.area)} London` : null;
+  const parts = [venue.neighbourhood, region].filter(Boolean);
+  return parts.length > 0 ? parts.join(", ") : null;
 }
 
 /**

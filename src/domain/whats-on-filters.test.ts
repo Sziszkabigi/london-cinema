@@ -19,7 +19,7 @@ describe("parseWhatsOnFilters", () => {
           date: "2026-12-01",
           q: "dune",
           cinema: "vue-islington",
-          area: "islington",
+          area: "north-west",
           format: "imax",
           time: "evening",
         },
@@ -29,7 +29,7 @@ describe("parseWhatsOnFilters", () => {
       date: "2026-12-01",
       q: "dune",
       cinema: "vue-islington",
-      area: "islington",
+      area: "north-west",
       format: "imax",
       time: "evening",
     });
@@ -110,12 +110,12 @@ describe("whatsOnHref", () => {
         {
           date: "2026-12-01",
           q: "the godfather",
-          area: "kings-cross",
+          area: "central",
           time: "late",
         },
         TODAY,
       ),
-    ).toBe("/?date=2026-12-01&q=the+godfather&area=kings-cross&time=late");
+    ).toBe("/?date=2026-12-01&q=the+godfather&area=central&time=late");
   });
 
   test("round trip: parse(href(filters)) gives the same filters", () => {
@@ -123,7 +123,7 @@ describe("whatsOnHref", () => {
       date: "2026-12-03",
       q: "Spirited Away",
       cinema: "picturehouse-central",
-      area: "west-end" as const,
+      area: "central" as const,
       format: "35mm",
       time: "afternoon" as const,
     };

@@ -9,7 +9,7 @@
  * empty for the same reason.
  */
 
-import type { AreaId } from "@/domain/areas";
+import type { RegionId } from "@/domain/regions";
 
 export { SEED_SOURCE } from "@/domain/sources";
 
@@ -17,7 +17,9 @@ export type SeedVenue = {
   slug: string;
   name: string;
   chain: string | null;
-  area: AreaId;
+  /** Region id (ADR 0003). */
+  area: RegionId;
+  neighbourhood: string;
   address: string;
   latitude: number;
   longitude: number;
@@ -75,7 +77,8 @@ export const SEED_VENUES: SeedVenue[] = [
     slug: "cineworld-leicester-square",
     name: "Cineworld Leicester Square",
     chain: "cineworld",
-    area: "west-end",
+    area: "central",
+    neighbourhood: "Leicester Square",
     address: "5 Leicester Square, London WC2H 7NA",
     latitude: 51.5103,
     longitude: -0.1301,
@@ -85,7 +88,8 @@ export const SEED_VENUES: SeedVenue[] = [
     slug: "odeon-luxe-leicester-square",
     name: "ODEON Luxe Leicester Square",
     chain: "odeon",
-    area: "west-end",
+    area: "central",
+    neighbourhood: "Leicester Square",
     address: "24-26 Leicester Square, London WC2H 7JY",
     latitude: 51.5105,
     longitude: -0.129,
@@ -95,7 +99,8 @@ export const SEED_VENUES: SeedVenue[] = [
     slug: "vue-islington",
     name: "Vue Islington",
     chain: "vue",
-    area: "islington",
+    area: "central",
+    neighbourhood: "Islington",
     address: "36 Parkfield Street, London N1 0PS",
     latitude: 51.534,
     longitude: -0.1063,
@@ -105,7 +110,8 @@ export const SEED_VENUES: SeedVenue[] = [
     slug: "picturehouse-central",
     name: "Picturehouse Central",
     chain: "picturehouse",
-    area: "west-end",
+    area: "central",
+    neighbourhood: "Piccadilly Circus",
     address: "Shaftesbury Avenue & Great Windmill Street, London W1D 7DH",
     latitude: 51.5109,
     longitude: -0.1343,
@@ -115,7 +121,8 @@ export const SEED_VENUES: SeedVenue[] = [
     slug: "everyman-kings-cross",
     name: "Everyman King's Cross",
     chain: "everyman",
-    area: "kings-cross",
+    area: "central",
+    neighbourhood: "King's Cross",
     address: "14-18 Handyside Street, London N1C 4DN",
     latitude: 51.5375,
     longitude: -0.125,
@@ -125,7 +132,8 @@ export const SEED_VENUES: SeedVenue[] = [
     slug: "prince-charles-cinema",
     name: "The Prince Charles Cinema",
     chain: null,
-    area: "west-end",
+    area: "central",
+    neighbourhood: "Leicester Square",
     address: "7 Leicester Place, London WC2H 7BY",
     latitude: 51.5113,
     longitude: -0.1306,
@@ -135,7 +143,8 @@ export const SEED_VENUES: SeedVenue[] = [
     slug: "bfi-southbank",
     name: "BFI Southbank",
     chain: null,
-    area: "south-bank",
+    area: "central",
+    neighbourhood: "South Bank",
     address: "Belvedere Road, South Bank, London SE1 8XT",
     latitude: 51.5069,
     longitude: -0.115,

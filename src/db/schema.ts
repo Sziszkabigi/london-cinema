@@ -17,7 +17,7 @@
  * then `pnpm db:migrate`.
  */
 import { sql } from "drizzle-orm";
-import type { AreaId } from "@/domain/areas";
+import type { RegionId } from "@/domain/regions";
 import {
   boolean,
   doublePrecision,
@@ -100,14 +100,13 @@ export const venues = pgTable(
     /** Chain identifier ("cineworld", "odeon", ...); null for independents. */
     chain: text(),
     /**
-     * London area id ("west-end", "kings-cross", ...), used for the location
-     * filter. Labels live in src/domain/areas.ts. The `AreaId` type stops code
-     * from writing unknown areas. Nullable so a venue without an area assigned
-     * yet doesn't block ingestion; it just won't appear under any area.
+     * Broad London region id ("central", "north-west", ...), used for the
+     * "Area" filter (ADR 0003). Derived from the postcode; ids and labels
+     * live in src/domain/regions.ts. The column kept its original name to
+     * avoid a rename migration. Nullable so a venue without a region doesn't
+     * block ingestion; it just won't appear under any region.
      */
-    area: text().$type<AreaId>(),
-    // ADR 0003: `area` switches to broad region ids (src/domain/regions.ts)
-    // when ingestion lands. The column keeps its name to avoid a rename.
+    area: text().$type<RegionId>(),
     /**
      * Local area shown with the venue, e.g. "Greenwich" (ADR 0003). Curated
      * in src/config/venues.ts. Null when none fits.
@@ -225,7 +224,11 @@ export const screenings = pgTable(
       .notNull()
       .references(() => films.id, { onDelete: "restrict" }),
     startsAt: timestamptz().notNull(),
-    /** Screen name as the venue gives it ("7", "IMAX", "Screen 2"). */
+    /**
+     * Screen name as the venue gives it ("7", "Screen 2"). Optional and
+     * internal: never shown in the public UI, and never part of a
+     * screening's identity (ADR 0003, decision 5).
+     */
     screen: text(),
     bookingUrl: text(),
 

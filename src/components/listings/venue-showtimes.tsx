@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { areaLabel } from "@/domain/areas";
 import { sharedNote } from "@/domain/display";
 import type { Showtime, VenueSummary } from "@/domain/listings";
+import { venuePlaceLabel } from "@/domain/venues";
 import { ShowtimeList } from "./showtime-list";
 
 /**
@@ -22,6 +22,7 @@ export function VenueShowtimes({
   filmTitle: string;
 }) {
   const note = sharedNote(showtimes);
+  const place = venuePlaceLabel(venue);
 
   return (
     <div className="grid gap-3 py-4 md:grid-cols-[13rem_1fr] md:gap-6">
@@ -32,9 +33,7 @@ export function VenueShowtimes({
         >
           {venue.name}
         </Link>
-        {venue.area && (
-          <p className="text-xs text-muted">{areaLabel(venue.area)}</p>
-        )}
+        {place && <p className="text-xs text-muted">{place}</p>}
         {note && <p className="mt-1 text-xs text-foreground/80">{note}</p>}
       </div>
       {/* The shared note is already shown under the cinema name. */}

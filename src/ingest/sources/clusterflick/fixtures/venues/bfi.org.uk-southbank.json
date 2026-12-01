@@ -1,0 +1,313 @@
+[
+  {
+    "category": "talk",
+    "overview": {
+      "actors": [],
+      "categories": [],
+      "directors": [],
+      "duration": 3600000
+    },
+    "performances": [
+      {
+        "accessibility": {},
+        "bookingUrl": "https://whatson.bfi.org.uk/Online/seatSelect.asp?createBO::WSmap=1&BOparam::WSmap::loadBestAvailable::performance_ids=E9EFB374-8C65-4A43-A108-602351D1D21A",
+        "format": {},
+        "notes": "Part of David Cronenberg: Mind, Body, Reality",
+        "occasions": {
+          "intro": true
+        },
+        "screen": "Blue Room",
+        "status": {
+          "soldOut": true
+        },
+        "time": 1799694000000
+      }
+    ],
+    "seen": 1795459562805,
+    "showingId": "bfi.org.uk-southbank-7CCDEC40-2E5E-4687-852E-67AD4B1C0FE2",
+    "title": "25 and Under: An Introduction to David Cronenberg",
+    "url": "https://whatson.bfi.org.uk/Online/default.asp?doWork::WScontent::loadArticle=Load&BOparam::WScontent::loadArticle::article_id=7CCDEC40-2E5E-4687-852E-67AD4B1C0FE2"
+  },
+  {
+    "category": "movie",
+    "overview": {
+      "actors": [],
+      "categories": [],
+      "classification": "12A",
+      "directors": [],
+      "duration": 8580000
+    },
+    "performances": [
+      {
+        "accessibility": {
+          "subtitled": true
+        },
+        "bookingUrl": "https://whatson.bfi.org.uk/Online/seatSelect.asp?createBO::WSmap=1&BOparam::WSmap::loadBestAvailable::performance_ids=33DC35E5-A6D5-4C5E-B46C-88E614C427DC",
+        "format": {},
+        "notes": "",
+        "occasions": {},
+        "screen": "1",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1798826400000
+      },
+      {
+        "accessibility": {
+          "subtitled": true
+        },
+        "bookingUrl": "https://whatson.bfi.org.uk/Online/seatSelect.asp?createBO::WSmap=1&BOparam::WSmap::loadBestAvailable::performance_ids=F1967900-1DD1-4FC5-9127-6CBF13BA0C7D",
+        "format": {},
+        "notes": "",
+        "occasions": {},
+        "screen": "3",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1798834500000
+      },
+      {
+        "accessibility": {
+          "subtitled": true
+        },
+        "bookingUrl": "https://whatson.bfi.org.uk/Online/seatSelect.asp?createBO::WSmap=1&BOparam::WSmap::loadBestAvailable::performance_ids=94A63397-E4B1-4005-9FE4-3AA64EC1A005",
+        "format": {},
+        "notes": "",
+        "occasions": {},
+        "screen": "1",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1798891200000
+      }
+    ],
+    "seen": 1795459562805,
+    "showingId": "bfi.org.uk-southbank-CA8D18B3-0CB4-460F-8CF5-3DD40C04F987",
+    "themoviedb": {
+      "id": 12493
+    },
+    "title": "4K Restoration: High and Low",
+    "url": "https://whatson.bfi.org.uk/Online/default.asp?doWork::WScontent::loadArticle=Load&BOparam::WScontent::loadArticle::article_id=CA8D18B3-0CB4-460F-8CF5-3DD40C04F987"
+  },
+  {
+    "category": "shorts",
+    "overview": {
+      "actors": [],
+      "categories": [],
+      "directors": [],
+      "duration": 7740000
+    },
+    "performances": [
+      {
+        "accessibility": {},
+        "bookingUrl": "https://whatson.bfi.org.uk/Online/seatSelect.asp?createBO::WSmap=1&BOparam::WSmap::loadBestAvailable::performance_ids=EAF83C97-5346-49D6-B019-C7791EF5193D",
+        "format": {},
+        "notes": "Part of London Short Film Festival 2027",
+        "occasions": {
+          "qAndA": true
+        },
+        "screen": "1",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1800736200000
+      }
+    ],
+    "seen": 1795459562805,
+    "showingId": "bfi.org.uk-southbank-93177702-E28C-4646-8605-53C568714A3E",
+    "themoviedbs": [
+      {
+        "id": 1724793
+      },
+      {
+        "id": 1727280
+      },
+      {
+        "id": 1714216
+      }
+    ],
+    "title": "British Lives + Q&A with filmmakers",
+    "url": "https://whatson.bfi.org.uk/Online/default.asp?doWork::WScontent::loadArticle=Load&BOparam::WScontent::loadArticle::article_id=93177702-E28C-4646-8605-53C568714A3E"
+  },
+  {
+    "category": "workshop",
+    "overview": {
+      "actors": [],
+      "categories": [],
+      "directors": [],
+      "duration": 7200000
+    },
+    "performances": [
+      {
+        "accessibility": {},
+        "bookingUrl": "https://whatson.bfi.org.uk/Online/seatSelect.asp?createBO::WSmap=1&BOparam::WSmap::loadBestAvailable::performance_ids=9977823A-276B-4CCC-B5B2-24A9183BA91E",
+        "format": {},
+        "notes": "Part of David Cronenberg: Mind, Body, Reality",
+        "occasions": {},
+        "screen": "Blue Room",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1800556200000
+      }
+    ],
+    "seen": 1795459562805,
+    "showingId": "bfi.org.uk-southbank-F1374E9E-3222-472A-8BC4-15A1BBF610B9",
+    "title": "David Cronenberg Sip and Paint",
+    "url": "https://whatson.bfi.org.uk/Online/default.asp?doWork::WScontent::loadArticle=Load&BOparam::WScontent::loadArticle::article_id=F1374E9E-3222-472A-8BC4-15A1BBF610B9"
+  },
+  {
+    "category": "multiple-movies",
+    "overview": {
+      "actors": [],
+      "categories": [],
+      "classification": "15",
+      "directors": [],
+      "duration": 7680000
+    },
+    "performances": [
+      {
+        "accessibility": {
+          "subtitled": true
+        },
+        "bookingUrl": "https://whatson.bfi.org.uk/Online/seatSelect.asp?createBO::WSmap=1&BOparam::WSmap::loadBestAvailable::performance_ids=9357A200-7F3E-4AE6-881D-8C54F504ACA5",
+        "format": {},
+        "notes": "Part of Artificial Eye and Curzon",
+        "occasions": {},
+        "screen": "2",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1797086400000
+      },
+      {
+        "accessibility": {
+          "subtitled": true
+        },
+        "bookingUrl": "https://whatson.bfi.org.uk/Online/seatSelect.asp?createBO::WSmap=1&BOparam::WSmap::loadBestAvailable::performance_ids=D4DFF076-E1FB-4998-8B4B-8615E1153569",
+        "format": {},
+        "notes": "Part of Artificial Eye and Curzon",
+        "occasions": {},
+        "screen": "2",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1798662600000
+      }
+    ],
+    "seen": 1793036383349,
+    "showingId": "bfi.org.uk-southbank-65CD227A-7192-4E03-A677-B6C7A5BA8E8A",
+    "themoviedbs": [
+      {
+        "id": 51108
+      },
+      {
+        "id": 118670
+      }
+    ],
+    "title": "Dekalog – Episodes II and X",
+    "url": "https://whatson.bfi.org.uk/Online/default.asp?doWork::WScontent::loadArticle=Load&BOparam::WScontent::loadArticle::article_id=65CD227A-7192-4E03-A677-B6C7A5BA8E8A"
+  },
+  {
+    "category": "tv",
+    "overview": {
+      "actors": [],
+      "categories": [],
+      "directors": [],
+      "duration": 6000000
+    },
+    "performances": [
+      {
+        "accessibility": {},
+        "bookingUrl": "https://whatson.bfi.org.uk/Online/seatSelect.asp?createBO::WSmap=1&BOparam::WSmap::loadBestAvailable::performance_ids=DEFBBF31-8811-46B5-9494-E2911B7DFACF",
+        "format": {},
+        "notes": "Part of Selection Box: Seasonal TV Treats from the Archive",
+        "occasions": {},
+        "screen": "3",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1796754000000
+      }
+    ],
+    "seen": 1793036383349,
+    "showingId": "bfi.org.uk-southbank-55782470-73AB-427B-B230-80CF61D602F3",
+    "title": "Disco!",
+    "url": "https://whatson.bfi.org.uk/Online/default.asp?doWork::WScontent::loadArticle=Load&BOparam::WScontent::loadArticle::article_id=55782470-73AB-427B-B230-80CF61D602F3"
+  },
+  {
+    "category": "event",
+    "overview": {
+      "actors": [],
+      "categories": [],
+      "directors": []
+    },
+    "performances": [
+      {
+        "accessibility": {},
+        "bookingUrl": "https://whatson.bfi.org.uk/Online/seatSelect.asp?createBO::WSmap=1&BOparam::WSmap::loadBestAvailable::performance_ids=35E41748-C614-44FC-8880-557570B0C122",
+        "format": {},
+        "notes": "",
+        "occasions": {},
+        "screen": "BFI Reuben Library",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1796122800000
+      },
+      {
+        "accessibility": {},
+        "bookingUrl": "https://whatson.bfi.org.uk/Online/seatSelect.asp?createBO::WSmap=1&BOparam::WSmap::loadBestAvailable::performance_ids=3748F70C-FCD6-4736-AED5-BC02269CA863",
+        "format": {},
+        "notes": "",
+        "occasions": {},
+        "screen": "BFI Reuben Library",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1796209200000
+      },
+      {
+        "accessibility": {},
+        "bookingUrl": "https://whatson.bfi.org.uk/Online/seatSelect.asp?createBO::WSmap=1&BOparam::WSmap::loadBestAvailable::performance_ids=28ADB133-8C83-4ACB-8CC4-CFF0B4EF6FDE",
+        "format": {},
+        "notes": "",
+        "occasions": {},
+        "screen": "BFI Reuben Library",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1796295600000
+      }
+    ],
+    "seen": 1763043388997,
+    "showingId": "bfi.org.uk-southbank-FFFBFE7D-EC5D-4A00-9CEB-F10A8EFE6B19",
+    "title": "Library Research Session",
+    "url": "https://whatson.bfi.org.uk/Online/default.asp?doWork::WScontent::loadArticle=Load&BOparam::WScontent::loadArticle::article_id=FFFBFE7D-EC5D-4A00-9CEB-F10A8EFE6B19"
+  },
+  {
+    "category": "quiz",
+    "overview": {
+      "actors": [],
+      "categories": [],
+      "directors": []
+    },
+    "performances": [
+      {
+        "accessibility": {},
+        "bookingUrl": "https://whatson.bfi.org.uk/Online/seatSelect.asp?createBO::WSmap=1&BOparam::WSmap::loadBestAvailable::performance_ids=75985362-D151-45C6-818A-1D67600146B1",
+        "format": {},
+        "notes": "",
+        "occasions": {},
+        "status": {
+          "soldOut": true
+        },
+        "time": 1796841000000
+      }
+    ],
+    "seen": 1793036383349,
+    "showingId": "bfi.org.uk-southbank-0BB9344C-681A-4B7C-B126-76BE93CAB1AB",
+    "title": "Member Christmas Quiz",
+    "url": "https://whatson.bfi.org.uk/Online/default.asp?doWork::WScontent::loadArticle=Load&BOparam::WScontent::loadArticle::article_id=0BB9344C-681A-4B7C-B126-76BE93CAB1AB"
+  }
+]

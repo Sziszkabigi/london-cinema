@@ -18,7 +18,7 @@ The database schema (Drizzle ORM) and the database client.
     from the 3-day staleness rule by their source (`src/domain/freshness.ts`).
 
 **Migrations:** `0000_init` (all tables), `0001_add_venue_area` (`venues.area`,
-a nullable area id; see `src/domain/areas.ts`), and
+a nullable area id, now a region id: see `src/domain/regions.ts`), and
 `0002_ingestion_tracking_and_occasions` (ADR 0003): `venues.neighbourhood`,
 `origin` on venues and films, the sync-level columns on `venue_sources`,
 `screenings.occasions`, `ingest_runs.mode` and the `partial` status, and the

@@ -6,7 +6,7 @@ import { Container } from "@/components/ui/container";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeading } from "@/components/ui/page-heading";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
-import { groupVenuesByArea } from "@/domain/venues";
+import { groupVenuesByRegion } from "@/domain/venues";
 import { listVenues } from "@/queries/cinemas";
 
 export const metadata: Metadata = {
@@ -15,7 +15,7 @@ export const metadata: Metadata = {
     "London's cinemas by area, from the big chains to the independents, with addresses and showtimes.",
 };
 
-/** All cinemas, grouped by area. The heading is sent first; the list streams in. */
+/** All cinemas, grouped by region. The heading is sent first; the list streams in. */
 export default async function CinemasPage() {
   // Render per request. This page reads nothing from the request, so without
   // this Next.js would prerender it, querying the database during `next build`
@@ -29,20 +29,20 @@ export default async function CinemasPage() {
         intro="Chains and independents across London."
       />
       <Suspense fallback={<CinemasSkeleton />}>
-        <CinemasByArea />
+        <CinemasByRegion />
       </Suspense>
     </Container>
   );
 }
 
-async function CinemasByArea() {
-  const groups = groupVenuesByArea(await listVenues());
+async function CinemasByRegion() {
+  const groups = groupVenuesByRegion(await listVenues());
   if (groups.length === 0) return <EmptyState title="No cinemas listed yet" />;
 
   return (
     <div className="space-y-10">
       {groups.map((group) => {
-        const headingId = `area-${group.area ?? "other"}`;
+        const headingId = `region-${group.region ?? "other"}`;
         return (
           <section
             key={group.label}
@@ -72,7 +72,7 @@ async function CinemasByArea() {
   );
 }
 
-/** Shaped like an area heading followed by venue cards. */
+/** Shaped like a region heading followed by venue cards. */
 function CinemasSkeleton() {
   return (
     <SkeletonRegion label="Loading cinemas…">

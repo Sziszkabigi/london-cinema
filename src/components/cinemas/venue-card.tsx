@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { chainLabel, type VenueListItem } from "@/domain/venues";
 
-/** A cinema on the Cinemas page: name (linked), chain and address. */
+/** A cinema on the Cinemas page: name (linked), chain, neighbourhood and address. */
 export function VenueCard({ venue }: { venue: VenueListItem }) {
   return (
     <article className="h-full rounded-lg border border-line bg-surface p-5 transition-colors hover:border-foreground/20">
@@ -16,7 +16,16 @@ export function VenueCard({ venue }: { venue: VenueListItem }) {
           {venue.name}
         </Link>
       </h3>
-      <p className="mt-2 text-sm text-muted">{venue.address}</p>
+      {venue.neighbourhood && (
+        <p className="mt-2 text-sm text-foreground/85">{venue.neighbourhood}</p>
+      )}
+      <p
+        className={
+          venue.neighbourhood ? "text-sm text-muted" : "mt-2 text-sm text-muted"
+        }
+      >
+        {venue.address}
+      </p>
     </article>
   );
 }

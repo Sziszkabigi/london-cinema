@@ -1,0 +1,289 @@
+[
+  {
+    "category": "quiz",
+    "overview": {
+      "actors": [],
+      "categories": [],
+      "directors": [],
+      "duration": 10800000
+    },
+    "performances": [
+      {
+        "accessibility": {},
+        "bookingUrl": "https://web.picturehouses.com/order/showtimes/004-75393/seats",
+        "format": {},
+        "notes": "",
+        "occasions": {},
+        "screen": "1",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1796410800000
+      }
+    ],
+    "seen": 1791398090802,
+    "showingId": "picturehouses.com-the-ritzy-HO00015585",
+    "title": "Ali Plumb’s Untitled Christmas Film Quiz Project",
+    "url": "https://www.picturehouses.com/movie-details/004/HO00015585/ali-plumbs-untitled-christmas-film-quiz-project"
+  },
+  {
+    "category": "movie",
+    "overview": {
+      "actors": [],
+      "categories": [],
+      "classification": "15",
+      "directors": [],
+      "duration": 7380000
+    },
+    "performances": [
+      {
+        "accessibility": {},
+        "bookingUrl": "https://web.picturehouses.com/order/showtimes/004-76424/seats",
+        "format": {
+          "dimension": "2d"
+        },
+        "notes": "Ad and Trailer Free\nLaser Projection\nQ&A",
+        "occasions": {
+          "intro": true,
+          "qAndA": true
+        },
+        "screen": "3",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1796477400000
+      }
+    ],
+    "seen": 1795802234116,
+    "showingId": "picturehouses.com-the-ritzy-HO00019060",
+    "themoviedb": {
+      "id": 1425784
+    },
+    "title": "Animol + Sekou Diaby Intro",
+    "url": "https://www.picturehouses.com/movie-details/004/HO00019060/animol-sekou-diaby-intro"
+  },
+  {
+    "category": "music",
+    "overview": {
+      "actors": [],
+      "categories": [],
+      "classification": "18",
+      "directors": [],
+      "duration": 7200000
+    },
+    "performances": [
+      {
+        "accessibility": {},
+        "bookingUrl": "https://web.picturehouses.com/order/showtimes/004-76293/seats",
+        "format": {},
+        "notes": "Ad and Trailer Free",
+        "occasions": {},
+        "screen": "2",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1796929200000
+      }
+    ],
+    "seen": 1794942415614,
+    "showingId": "picturehouses.com-the-ritzy-HO00019015",
+    "title": "BB Presents: BCO Christmas Musical Bingo LIVE",
+    "url": "https://www.picturehouses.com/movie-details/004/HO00019015/bb-presents-bco-christmas-musical-bingo-live"
+  },
+  {
+    "category": "talk",
+    "overview": {
+      "actors": [],
+      "categories": [],
+      "directors": [],
+      "duration": 3600000
+    },
+    "performances": [
+      {
+        "accessibility": {},
+        "bookingUrl": "https://web.picturehouses.com/order/showtimes/004-76200/seats",
+        "format": {
+          "dimension": "2d"
+        },
+        "notes": "Ad and Trailer Free\nLive via Satellite",
+        "occasions": {},
+        "screen": "5",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1797163200000
+      }
+    ],
+    "seen": 1794332367431,
+    "showingId": "picturehouses.com-the-ritzy-HO00019006",
+    "title": "Book Club: Impossible Creatures with Katherine Rundell - Broadcast",
+    "url": "https://www.picturehouses.com/movie-details/004/HO00019006/book-club-impossible-creatures-with-katherine-rundell-broadcast"
+  },
+  {
+    "category": "tv",
+    "overview": {
+      "actors": [],
+      "categories": [],
+      "directors": [],
+      "duration": 5400000
+    },
+    "performances": [
+      {
+        "accessibility": {},
+        "bookingUrl": "https://web.picturehouses.com/order/showtimes/004-76028/seats",
+        "format": {
+          "dimension": "2d"
+        },
+        "notes": "Ad and Trailer Free\nLaser Projection\nPicturehouse Docs",
+        "occasions": {},
+        "screen": "1",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1796493600000
+      }
+    ],
+    "seen": 1793909559806,
+    "showingId": "picturehouses.com-the-ritzy-HO00018965",
+    "title": "Jet Lag: The Game — Hide + Seek Italy",
+    "url": "https://www.picturehouses.com/movie-details/004/HO00018965/jet-lag-the-game-hide-seek-italy"
+  },
+  {
+    "category": "multiple-movies",
+    "overview": {
+      "actors": [],
+      "categories": [],
+      "classification": "18",
+      "directors": [],
+      "duration": 12000000
+    },
+    "performances": [
+      {
+        "accessibility": {},
+        "bookingUrl": "https://web.picturehouses.com/order/showtimes/004-76409/seats",
+        "format": {
+          "dimension": "2d"
+        },
+        "notes": "Ad and Trailer Free\nreDiscover",
+        "occasions": {},
+        "screen": "2",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1797019200000
+      }
+    ],
+    "seen": 1795550016987,
+    "showingId": "picturehouses.com-the-ritzy-HO00019054",
+    "themoviedbs": [
+      {
+        "id": 75839
+      },
+      {
+        "id": 121483
+      }
+    ],
+    "title": "Kung Fu Cinema Double Bill: Snuff Bottle Connection + The Hot, The Cool and The Vicious",
+    "url": "https://www.picturehouses.com/movie-details/004/HO00019054/kung-fu-cinema-double-bill-snuff-bottle-connection-the-hot-the-cool-and-the-vicious"
+  },
+  {
+    "category": "comedy",
+    "overview": {
+      "actors": [],
+      "categories": [],
+      "classification": "18",
+      "directors": [],
+      "duration": 10800000
+    },
+    "performances": [
+      {
+        "accessibility": {},
+        "bookingUrl": "https://web.picturehouses.com/order/showtimes/004-75418/seats",
+        "format": {},
+        "notes": "Upstairs at The Ritzy",
+        "occasions": {},
+        "screen": "Upstairs at The Ritzy",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1796326200000
+      }
+    ],
+    "seen": 1777741276243,
+    "showingId": "picturehouses.com-the-ritzy-HO00010004",
+    "title": "Spark Storytelling Open Mic",
+    "url": "https://www.picturehouses.com/movie-details/004/HO00010004/spark-storytelling-open-mic"
+  },
+  {
+    "category": "shorts",
+    "overview": {
+      "actors": [],
+      "categories": [],
+      "classification": "U",
+      "directors": [],
+      "duration": 3180000
+    },
+    "performances": [
+      {
+        "accessibility": {
+          "babyFriendly": true
+        },
+        "bookingUrl": "https://web.picturehouses.com/order/showtimes/004-76535/seats",
+        "format": {
+          "dimension": "2d"
+        },
+        "notes": "Laser Projection\nToddler Time: Exclusively for preschool children and their parents or carers.",
+        "occasions": {},
+        "screen": "4",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1796551200000
+      },
+      {
+        "accessibility": {
+          "babyFriendly": true
+        },
+        "bookingUrl": "https://web.picturehouses.com/order/showtimes/004-76536/seats",
+        "format": {
+          "dimension": "2d"
+        },
+        "notes": "Laser Projection\nToddler Time: Exclusively for preschool children and their parents or carers.",
+        "occasions": {},
+        "screen": "3",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1796726700000
+      },
+      {
+        "accessibility": {
+          "babyFriendly": true
+        },
+        "bookingUrl": "https://web.picturehouses.com/order/showtimes/004-76537/seats",
+        "format": {
+          "dimension": "2d"
+        },
+        "notes": "Laser Projection\nToddler Time: Exclusively for preschool children and their parents or carers.",
+        "occasions": {},
+        "screen": "4",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1796899200000
+      }
+    ],
+    "seen": 1796110427071,
+    "showingId": "picturehouses.com-the-ritzy-HO00018618",
+    "themoviedbs": [
+      {
+        "id": 431591
+      },
+      {
+        "id": 644120
+      }
+    ],
+    "title": "We're Going on a Bear Hunt + The Tiger Who Came To Tea",
+    "url": "https://www.picturehouses.com/movie-details/004/HO00018618/were-going-on-a-bear-hunt-the-tiger-who-came-to-tea"
+  }
+]

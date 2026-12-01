@@ -1,4 +1,5 @@
 import { addDays, dayOfWeek, londonLocalToUtc } from "@/domain/london-time";
+import { screeningVariant } from "@/domain/screening-variant";
 import {
   type AccessibilityFlags,
   SEED_FIRST_DAY_OFFSET,
@@ -16,7 +17,10 @@ export type SeedScreening = AccessibilityFlags & {
   soldOut: boolean;
   formats: string[];
   notes: string | null;
-  /** Stable id within the "seed" source: venue/film/date+time/screen. */
+  /**
+   * Stable id within the "seed" source: venue/film/date+time/variant. Like
+   * real data, never the screen (ADR 0003, decision 5).
+   */
   sourceRef: string;
 };
 
@@ -53,10 +57,14 @@ export function buildSeedScreenings(
       if (entry.weekdays && !entry.weekdays.includes(weekday)) continue;
 
       for (const time of entry.times) {
-        const sourceRef = `${entry.venue}/${entry.film}/${date}T${time}/${entry.screen}`;
+        const flags = { ...NO_FLAGS, ...entry.flags };
+        const variant = screeningVariant({
+          ...flags,
+          formats: entry.formats ?? [],
+        });
+        const sourceRef = `${entry.venue}/${entry.film}/${date}T${time}/${variant}`;
         screenings.push({
-          ...NO_FLAGS,
-          ...entry.flags,
+          ...flags,
           venueSlug: entry.venue,
           filmSlug: entry.film,
           startsAt: londonLocalToUtc(date, time),

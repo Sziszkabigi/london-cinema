@@ -21,12 +21,14 @@ export const venueSummaryColumns = {
   name: venues.name,
   chain: venues.chain,
   area: venues.area,
+  neighbourhood: venues.neighbourhood,
 };
 
 export const showtimeColumns = {
   id: screenings.id,
   startsAt: screenings.startsAt,
-  screen: screenings.screen,
+  // `screen` is deliberately not selected: it's internal and never shown
+  // (ADR 0003, decision 5), so it can't reach a page or its payload.
   bookingUrl: screenings.bookingUrl,
   soldOut: screenings.soldOut,
   formats: screenings.formats,

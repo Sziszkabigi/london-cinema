@@ -12,15 +12,20 @@ check for new data → retrieve → validate (Zod) → transform → enrich (TMD
 - `sync-plan.ts`: pure rules for a run (ADR 0003): which venues to process
   or retry, sync levels (attempted, processed, complete), when deletions are
   allowed, and the run status with its 25% thresholds. Fully unit-tested.
+- `sources/clusterflick/`:
+  - `client.ts`: network calls only (latest tag, index, venue files):
+    polite User-Agent, 30 s timeout, 3 retries with backoff, clusterflick.com
+    only, truncation detection. Tested with a fake `fetch`.
+  - `schema.ts`: Zod schemas, validating venue files record by record and
+    stripping everything TMDB-derived except the id (the licence boundary).
+  - `fixtures/`: licence-safe samples of real data (see its README), built
+    by `scripts/build-clusterflick-fixtures.ts`.
 
 **Planned**
 
-- `sources/`: one folder per data source behind a shared `ListingsSource`
-  interface. The first is `clusterflick/`.
-  - `client.ts`: network calls only.
-  - `schema.ts`: Zod schema of the source's format.
-  - `transform.ts`: a pure function from the source's format to `domain` types,
-    tested against saved real responses in `fixtures/`.
+- A shared `ListingsSource` interface for sources.
+- `sources/clusterflick/transform.ts` (Step 4c): a pure function from the
+  source's format to `domain` types, tested against `fixtures/`.
 - `enrich/`: film details from TMDB.
 - `load.ts`: writes to the database.
 - `run.ts` and `cli.ts`: run the pipeline.

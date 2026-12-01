@@ -7,12 +7,12 @@ const venue = (slug: string, name: string): VenueSummary => ({
   name,
   chain: null,
   area: null,
+  neighbourhood: null,
 });
 let nextId = 1;
 const showtime = (iso: string): Showtime => ({
   id: nextId++,
   startsAt: new Date(iso),
-  screen: null,
   bookingUrl: null,
   soldOut: false,
   formats: [],

@@ -2,7 +2,7 @@
  * The shapes the website works with. Queries return these, never raw
  * database rows, so pages don't depend on table structure.
  */
-import type { AreaId } from "./areas";
+import type { RegionId } from "./regions";
 
 export type FilmSummary = {
   slug: string;
@@ -17,7 +17,10 @@ export type VenueSummary = {
   slug: string;
   name: string;
   chain: string | null;
-  area: AreaId | null;
+  /** Broad region id (stored in `venues.area`), used by the "Area" filter. */
+  area: RegionId | null;
+  /** Local area shown with the venue, e.g. "Greenwich". */
+  neighbourhood: string | null;
 };
 
 /**
@@ -27,7 +30,6 @@ export type VenueSummary = {
 export type Showtime = {
   id: number;
   startsAt: Date;
-  screen: string | null;
   bookingUrl: string | null;
   soldOut: boolean;
   formats: string[];

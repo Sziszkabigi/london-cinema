@@ -1,7 +1,7 @@
 /**
  * The "What's on" page's filters, as they appear in the URL:
  *
- *   /?date=2026-12-01&q=dune&cinema=vue-islington&area=islington&format=imax&time=evening
+ *   /?date=2026-12-01&q=dune&cinema=vue-islington&area=north-west&format=imax&time=evening
  *
  * URL parameters are untrusted input (typed, shared, stale or probed), so each
  * one is validated independently, and invalid values are dropped and fall back
@@ -12,7 +12,7 @@
  * `whatsOnHref`), so it uses plain regular expressions rather than Zod, which
  * keeps Zod out of the client bundle.
  */
-import { type AreaId, isAreaId } from "./areas";
+import { isRegionId, type RegionId } from "./regions";
 import { addDays } from "./london-time";
 import { isSlug } from "./slug";
 import { isTimeOfDay, type TimeOfDay } from "./time-of-day";
@@ -30,7 +30,7 @@ export type WhatsOnFilters = {
   q?: string;
   /** Venue slug. */
   cinema?: string;
-  area?: AreaId;
+  area?: RegionId;
   /** Format id, e.g. "imax". */
   format?: string;
   time?: TimeOfDay;
@@ -39,7 +39,7 @@ export type WhatsOnFilters = {
 /** The choices offered by the filter controls (see getWhatsOnFilterOptions). */
 export type WhatsOnFilterOptions = {
   cinemas: { slug: string; name: string }[];
-  areas: { id: AreaId; label: string }[];
+  areas: { id: RegionId; label: string }[];
   formats: { id: string; label: string }[];
 };
 
@@ -104,7 +104,7 @@ export function parseWhatsOnFilters(
   const format = parseSlug(first(raw.format));
   if (q) filters.q = q;
   if (cinema) filters.cinema = cinema;
-  if (area && isAreaId(area)) filters.area = area;
+  if (area && isRegionId(area)) filters.area = area;
   if (format) filters.format = format;
   if (time && isTimeOfDay(time)) filters.time = time;
   return filters;

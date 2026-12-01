@@ -1,0 +1,395 @@
+[
+  {
+    "category": "movie",
+    "overview": {
+      "actors": [],
+      "categories": [],
+      "directors": [],
+      "duration": 8520000
+    },
+    "performances": [
+      {
+        "accessibility": {
+          "subtitled": true
+        },
+        "bookingUrl": "https://www.odeon.co.uk/ticketing/seat-picker/?showtimeId=963-130766",
+        "format": {},
+        "notes": "Turkish (Audio)\nWheelchair Accessible",
+        "occasions": {},
+        "screen": "3",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1796590200000
+      }
+    ],
+    "seen": 1795238371043,
+    "showingId": "odeon.co.uk-greenwich-HO00009891",
+    "themoviedb": {
+      "id": 1301248
+    },
+    "title": "2 Aile Arasında",
+    "url": "https://www.odeon.co.uk/films/2-aile-arasinda/HO00009891/?siteId=963"
+  },
+  {
+    "category": "movie",
+    "overview": {
+      "actors": [],
+      "categories": [],
+      "directors": [],
+      "duration": 8640000
+    },
+    "performances": [
+      {
+        "accessibility": {
+          "subtitled": true
+        },
+        "bookingUrl": "https://www.odeon.co.uk/ticketing/seat-picker/?showtimeId=963-131072",
+        "format": {},
+        "notes": "Telugu (Audio)\nWheelchair Accessible",
+        "occasions": {},
+        "screen": "1",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1796320200000
+      },
+      {
+        "accessibility": {
+          "subtitled": true
+        },
+        "bookingUrl": "https://www.odeon.co.uk/ticketing/seat-picker/?showtimeId=963-131457",
+        "format": {},
+        "notes": "Laser\nTelugu (Audio)\nWheelchair Accessible",
+        "occasions": {},
+        "screen": "12",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1796327100000
+      },
+      {
+        "accessibility": {
+          "subtitled": true
+        },
+        "bookingUrl": "https://www.odeon.co.uk/ticketing/seat-picker/?showtimeId=963-131267",
+        "format": {},
+        "notes": "Telugu (Audio)\nWheelchair Accessible",
+        "occasions": {},
+        "screen": "7",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1796423400000
+      }
+    ],
+    "seen": 1795503866709,
+    "showingId": "odeon.co.uk-greenwich-HO00009904",
+    "themoviedb": {
+      "id": 1713050
+    },
+    "title": "Alias Rukmini",
+    "url": "https://www.odeon.co.uk/films/alias-rukmini/HO00009904/?siteId=963"
+  },
+  {
+    "category": "movie",
+    "overview": {
+      "actors": [],
+      "categories": [],
+      "classification": "PG",
+      "directors": [],
+      "duration": 10500000
+    },
+    "performances": [
+      {
+        "accessibility": {},
+        "bookingUrl": "https://www.odeon.co.uk/ticketing/seat-picker/?showtimeId=963-123008",
+        "format": {},
+        "notes": "Event Cinema\nWheelchair Accessible",
+        "occasions": {},
+        "screen": "3",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1796566500000
+      },
+      {
+        "accessibility": {},
+        "bookingUrl": "https://www.odeon.co.uk/ticketing/seat-picker/?showtimeId=963-123009",
+        "format": {},
+        "notes": "Event Cinema\nWheelchair Accessible",
+        "occasions": {},
+        "screen": "3",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1796757300000
+      }
+    ],
+    "seen": 1785517583424,
+    "showingId": "odeon.co.uk-greenwich-HO00009249",
+    "themoviedb": {
+      "id": 1707785
+    },
+    "title": "Andre Rieu 2026 Christmas Concert: Let it Snow",
+    "url": "https://www.odeon.co.uk/films/andre-rieu-2026-christmas-concert-let-it-snow/HO00009249/?siteId=963"
+  },
+  {
+    "category": "movie",
+    "overview": {
+      "actors": [],
+      "categories": [],
+      "classification": "PG",
+      "directors": [],
+      "duration": 4620000
+    },
+    "performances": [
+      {
+        "accessibility": {
+          "babyFriendly": true
+        },
+        "bookingUrl": "https://www.odeon.co.uk/ticketing/seat-picker/?showtimeId=963-130754",
+        "format": {},
+        "notes": "£1 web\nWheelchair Accessible",
+        "occasions": {},
+        "screen": "5",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1796464800000
+      },
+      {
+        "accessibility": {
+          "babyFriendly": true
+        },
+        "bookingUrl": "https://www.odeon.co.uk/ticketing/seat-picker/?showtimeId=963-130755",
+        "format": {},
+        "notes": "£1 web\nWheelchair Accessible",
+        "occasions": {},
+        "screen": "5",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1796551200000
+      }
+    ],
+    "seen": 1795111838147,
+    "showingId": "odeon.co.uk-greenwich-HO00009721",
+    "themoviedb": {
+      "id": 1365598
+    },
+    "title": "Arnie & Barney",
+    "url": "https://www.odeon.co.uk/films/arnie-and-barney/HO00009721/?siteId=963"
+  },
+  {
+    "category": "movie",
+    "overview": {
+      "actors": [],
+      "categories": [],
+      "directors": [],
+      "duration": 9000000
+    },
+    "performances": [
+      {
+        "accessibility": {
+          "audioDescription": true
+        },
+        "bookingUrl": "https://www.odeon.co.uk/ticketing/seat-picker/?showtimeId=963-127424",
+        "format": {},
+        "notes": "Flash Warning\nLaser\nWheelchair Accessible",
+        "occasions": {},
+        "screen": "11",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1797400800000
+      },
+      {
+        "accessibility": {
+          "audioDescription": true
+        },
+        "bookingUrl": "https://www.odeon.co.uk/ticketing/seat-picker/?showtimeId=963-127437",
+        "format": {},
+        "notes": "Flash Warning\nLaser\nWheelchair Accessible",
+        "occasions": {},
+        "screen": "12",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1797406200000
+      },
+      {
+        "accessibility": {
+          "audioDescription": true
+        },
+        "bookingUrl": "https://www.odeon.co.uk/ticketing/seat-picker/?showtimeId=963-127425",
+        "format": {},
+        "notes": "Flash Warning\nLaser\nWheelchair Accessible",
+        "occasions": {},
+        "screen": "11",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1797414300000
+      }
+    ],
+    "seen": 1791185969227,
+    "showingId": "odeon.co.uk-greenwich-HO00009221",
+    "themoviedb": {
+      "id": 1003596
+    },
+    "title": "Avengers: Doomsday",
+    "url": "https://www.odeon.co.uk/films/avengers-doomsday/HO00009221/?siteId=963"
+  },
+  {
+    "category": "movie",
+    "overview": {
+      "actors": [],
+      "categories": [],
+      "directors": [],
+      "duration": 3000000
+    },
+    "performances": [
+      {
+        "accessibility": {},
+        "bookingUrl": "https://www.odeon.co.uk/ticketing/seat-picker/?showtimeId=963-131278",
+        "format": {},
+        "notes": "£5 web\nWheelchair Accessible",
+        "occasions": {},
+        "screen": "2",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1796387400000
+      },
+      {
+        "accessibility": {},
+        "bookingUrl": "https://www.odeon.co.uk/ticketing/seat-picker/?showtimeId=963-130437",
+        "format": {},
+        "notes": "£5 web\nWheelchair Accessible",
+        "occasions": {},
+        "screen": "6",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1796464800000
+      },
+      {
+        "accessibility": {},
+        "bookingUrl": "https://www.odeon.co.uk/ticketing/seat-picker/?showtimeId=963-130438",
+        "format": {},
+        "notes": "£5 web\nWheelchair Accessible",
+        "occasions": {},
+        "screen": "6",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1796551200000
+      }
+    ],
+    "seen": 1794591995853,
+    "showingId": "odeon.co.uk-greenwich-HO00009851",
+    "themoviedb": {
+      "id": 1791250
+    },
+    "title": "Baby Shark Christmas Special: The Santa Contest",
+    "url": "https://www.odeon.co.uk/films/baby-shark-christmas-special-the-santa-contest/HO00009851/?siteId=963"
+  },
+  {
+    "category": "movie",
+    "overview": {
+      "actors": [],
+      "categories": [],
+      "directors": [],
+      "duration": 8700000
+    },
+    "performances": [
+      {
+        "accessibility": {},
+        "bookingUrl": "https://www.odeon.co.uk/ticketing/seat-picker/?showtimeId=963-130431",
+        "format": {},
+        "notes": "Event Cinema\nSaver\nWheelchair Accessible",
+        "occasions": {
+          "qAndA": true
+        },
+        "screen": "3",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1796670600000
+      },
+      {
+        "accessibility": {},
+        "bookingUrl": "https://www.odeon.co.uk/ticketing/seat-picker/?showtimeId=963-130456",
+        "format": {},
+        "notes": "Event Cinema\nWheelchair Accessible",
+        "occasions": {
+          "qAndA": true
+        },
+        "screen": "3",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1797097500000
+      }
+    ],
+    "seen": 1794591995853,
+    "showingId": "odeon.co.uk-greenwich-HO00009877",
+    "themoviedb": {
+      "id": 1666705
+    },
+    "title": "Cantona: Flower of Evil + Q&A - Live Broadcast",
+    "url": "https://www.odeon.co.uk/films/cantona-flower-of-evil-qanda-live-broadcast/HO00009877/?siteId=963"
+  },
+  {
+    "category": "movie",
+    "overview": {
+      "actors": [],
+      "categories": [],
+      "directors": [],
+      "duration": 8100000
+    },
+    "performances": [
+      {
+        "accessibility": {},
+        "bookingUrl": "https://www.odeon.co.uk/ticketing/seat-picker/?showtimeId=963-131086",
+        "format": {},
+        "notes": "Laser\nWheelchair Accessible",
+        "occasions": {},
+        "screen": "12",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1796156400000
+      },
+      {
+        "accessibility": {},
+        "bookingUrl": "https://www.odeon.co.uk/ticketing/seat-picker/?showtimeId=963-131454",
+        "format": {},
+        "notes": "Laser\nWheelchair Accessible",
+        "occasions": {},
+        "screen": "11",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1796236800000
+      },
+      {
+        "accessibility": {},
+        "bookingUrl": "https://www.odeon.co.uk/ticketing/seat-picker/?showtimeId=963-130015",
+        "format": {},
+        "notes": "Wheelchair Accessible",
+        "occasions": {},
+        "screen": "5",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1796242200000
+      }
+    ],
+    "seen": 1793986307450,
+    "showingId": "odeon.co.uk-greenwich-HO00009817",
+    "title": "THE FOUR",
+    "url": "https://www.odeon.co.uk/films/the-four/HO00009817/?siteId=963"
+  }
+]

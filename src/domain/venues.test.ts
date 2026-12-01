@@ -2,41 +2,83 @@ import { describe, expect, test } from "vitest";
 import {
   chainLabel,
   cinemaHref,
-  groupVenuesByArea,
+  groupVenuesByRegion,
   mapUrl,
   type VenueListItem,
+  venueLocationLine,
+  venuePlaceLabel,
 } from "./venues";
 
 const venue = (
   slug: string,
   name: string,
   area: VenueListItem["area"],
-): VenueListItem => ({ slug, name, chain: null, area, address: "London" });
+  neighbourhood: string | null = null,
+): VenueListItem => ({
+  slug,
+  name,
+  chain: null,
+  area,
+  neighbourhood,
+  address: "London",
+});
 
-describe("groupVenuesByArea", () => {
-  const groups = groupVenuesByArea([
-    venue("vue", "Vue Islington", "islington"),
-    venue("pcc", "The Prince Charles Cinema", "west-end"),
+describe("groupVenuesByRegion", () => {
+  const groups = groupVenuesByRegion([
+    venue("vue-harrow", "Vue Harrow", "north-west"),
+    venue("pcc", "The Prince Charles Cinema", "central"),
     venue("x", "Mystery Cinema", null),
-    venue("cw", "Cineworld Leicester Square", "west-end"),
+    venue("cw", "Cineworld Leicester Square", "central"),
+    venue("odeon-greenwich", "ODEON Greenwich", "south-east"),
+    venue("old", "Old Area Cinema", "west-end" as VenueListItem["area"]),
   ]);
 
-  test("areas by label, then 'Other areas' last", () => {
+  test("regions in geographic order, then 'Other areas' last", () => {
     expect(groups.map((g) => g.label)).toEqual([
-      "Islington",
-      "West End",
+      "Central",
+      "North West",
+      "South East",
       "Other areas",
     ]);
   });
 
-  test("venues within an area by name", () => {
-    expect(groups[1].venues.map((v) => v.slug)).toEqual(["cw", "pcc"]);
+  test("venues within a region by name", () => {
+    expect(groups[0].venues.map((v) => v.slug)).toEqual(["cw", "pcc"]);
   });
 
-  test("no 'Other areas' group when every venue has an area", () => {
+  test("an unknown stored value (e.g. a pre-region area id) goes to 'Other areas'", () => {
+    expect(groups.at(-1)?.venues.map((v) => v.slug)).toEqual(["x", "old"]);
+  });
+
+  test("no 'Other areas' group when every venue has a region", () => {
     expect(
-      groupVenuesByArea([venue("vue", "Vue", "islington")]).map((g) => g.label),
-    ).toEqual(["Islington"]);
+      groupVenuesByRegion([venue("vue", "Vue", "central")]).map((g) => g.label),
+    ).toEqual(["Central"]);
+  });
+});
+
+describe("venue location labels", () => {
+  test("listings show the neighbourhood, falling back to the region", () => {
+    expect(
+      venuePlaceLabel({ area: "south-east", neighbourhood: "Greenwich" }),
+    ).toBe("Greenwich");
+    expect(venuePlaceLabel({ area: "south-east", neighbourhood: null })).toBe(
+      "South East",
+    );
+    expect(venuePlaceLabel({ area: null, neighbourhood: null })).toBeNull();
+  });
+
+  test("the cinema page shows neighbourhood and region", () => {
+    expect(
+      venueLocationLine({ area: "south-east", neighbourhood: "Greenwich" }),
+    ).toBe("Greenwich, South East London");
+    expect(venueLocationLine({ area: "central", neighbourhood: null })).toBe(
+      "Central London",
+    );
+    expect(venueLocationLine({ area: null, neighbourhood: "Greenwich" })).toBe(
+      "Greenwich",
+    );
+    expect(venueLocationLine({ area: null, neighbourhood: null })).toBeNull();
   });
 });
 

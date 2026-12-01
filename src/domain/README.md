@@ -21,11 +21,14 @@ helpers such as converting times to London time.
   (`dayOptions`, `describeDay`), badges and shared notes.
 - `films-list.ts`: the Films page. `mergeFilmShowings` sorts by title,
   ignoring a leading "The", "A" or "An".
-- `venues.ts`: chain labels, `groupVenuesByArea`, `mapUrl` (a Google Maps
+- `venues.ts`: chain labels, `groupVenuesByRegion`, location labels (`venuePlaceLabel`, `venueLocationLine`), `mapUrl` (a Google Maps
   link; no API key, nothing is sent until clicked) and `cinemaHref`.
 - `slug.ts`: `isSlug`, the URL slug format check, used before any lookup.
-- `areas.ts`: area ids (stored in `venues.area` and used in URLs) and their
-  display labels. Add new areas here.
+- `regions.ts`: the seven broad London regions (ADR 0003): ids (stored in
+  `venues.area` and used in URLs as `?area=`), labels, and the
+  postcode → region rule.
+- `freshness.ts`: the 3-day staleness rule for listings (ADR 0003).
+- `sources.ts`: source names (`seed`).
 - `formats.ts`: display labels for format ids ("dolby-cinema" → "Dolby
   Cinema").
 

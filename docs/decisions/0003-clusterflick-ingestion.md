@@ -12,7 +12,9 @@ Phase 4 replaces the local seed data with real listings from Clusterflick's
 open datasets. Facts checked against the live service on 2026-11-30:
 
 - `https://clusterflick.com/datasets/latest.json` holds the current release
-  tag (e.g. `20261130.055940`). Releases are published several times a day.
+  tag in `releases.data.tag` (e.g. `20261201.073517`). Releases are
+  published several times a day. The format is published as a JSON Schema
+  at `/datasets/schema.json`.
 - `index.json` (about 280 KB) holds `licence: "CC BY 4.0"`, `licenceUrl`,
   `terms`, and 523 venues with name, address, coordinates and data path.
 - `venues/<id>.json` (50–240 KB) is an array of **showings** (a film or
@@ -23,8 +25,11 @@ open datasets. Facts checked against the live service on 2026-11-30:
   showing at the same time on two screens.
 - Files include performances that have **already started**.
 - Publishing horizons vary widely: from 20 days (Everyman) to 190 days (Vue).
-- `overview.year` was empty in every sample. Synopses and release dates come
-  only from TMDB, which is excluded from the licence (below).
+- `overview.year` is missing at the chains, but present at some venues (BFI,
+  Prince Charles; checked 2026-12-01). Synopses and release dates come only
+  from TMDB, which is excluded from the licence (below).
+- Some venues never send a screen name (the Prince Charles Cinema), and a
+  venue file can legitimately be empty (`[]`, e.g. Everyman on the Canal).
 
 ## Decisions
 
@@ -115,30 +120,94 @@ Regions follow familiar London postcode areas:
     (certificate). Directors, actors, trailers and genres are left out: they
     are likely TMDB-derived, and Phase 5 fetches them from TMDB directly
     under its own terms.
+  - `overview.year` is skipped too (decided 2026-12-01): some venues send
+    it, but its licence status is unclear. To be revisited in Phase 5.
 - **Occasions** (introduction, Q&A, in conversation, panel, guest appearance,
   live score, premiere, preview) are stored in a new `screenings.occasions`
   array, even before the UI shows them.
 
-### 5. Source identifiers include the venue
+### 5. Screening identity: venue, showing, time and variant (never the screen)
 
 A screening's `source_ref` is:
 
 ```
-<clusterflick venue id>/<showingId>/<time ms>/<screen>
+<clusterflick venue id>/<showingId>/<time ms>/<variant>
 ```
 
-Clusterflick doesn't document `showingId` as globally unique (today it
-happens to start with the venue id), so venue identity is added explicitly.
-The screen is included because the same showing can start at the same time on
-two screens. Any remaining duplicates within one file are dropped during
-transform and counted as warnings.
+- **Venue id:** Clusterflick doesn't document `showingId` as globally unique
+  (today it happens to start with the venue id), so venue identity is added
+  explicitly.
+- **No screen name** (decided 2026-12-01). Screens are missing at some
+  venues (1,417 of 35,335 live performances; the Prince Charles Cinema sends
+  none), and a renamed screen ("Screen 3" → "3") would otherwise change the
+  identity, so an upsert would create a duplicate. Screen information is
+  optional, stored internally only (`screenings.screen`), and **never shown
+  in the public UI**: users get screen details from the cinema's booking
+  site.
+- **Variant: what makes two same-time screenings different choices for a
+  user.** On 2026-12-01, 49 cases of the same showing at the same time
+  existed across our 77 venues: 25 differed in format (2D vs 4DX 3D, ScreenX,
+  IMAX), 4 in accessibility (e.g. audio-described or not), and 20 only in
+  screen, booking URL, notes or availability. The variant is:
+  - the **format signature**: the screening's formats, sorted (`imax`,
+    `3d-4dx`, `35mm`...; `standard` when there's no special format), plus
+  - the **accessibility signature** (`+ad`, `+subtitled`, `+hoh`, `+relaxed`,
+    `+baby`, in that fixed order),
+  - e.g. `standard`, `3d-4dx`, `standard+ad`, `imax+subtitled`.
+  - One pure function builds it for every source and for the seed:
+    `screeningVariant()` in `src/domain/screening-variant.ts`.
+- **Never part of identity:** screen name, booking URL, availability
+  (sold out), notes, and the order performances arrive in. These can change
+  between releases without changing a screening's identity.
+- **Same showing, time and variant = one screening.** Copies that differ
+  only in screen, booking URL, notes or availability are merged into one
+  screening (20 of the 49 cases):
+  - It's **sold out only if every copy is**: otherwise there's still a way
+    to book.
+  - Its booking URL and notes come from a representative copy, chosen
+    deterministically: available copies first, then by booking URL. A change
+    of representative updates the screening; it never changes its identity.
+  - The merge is counted in the run's stats, not as a rejection.
+  - _Revised 2026-12-01, before implementation:_ an earlier draft numbered
+    such copies `~2`, `~3` by booking URL, but numbering by any changeable
+    field can't stay stable across releases, so they are merged instead.
+- **Consequences:** adding or removing a 4DX or audio-described screening
+  never changes the identity of the standard one next to it. If a
+  screening's format or accessibility genuinely changes, its identity
+  changes. A complete sync replaces the old row; an incomplete one keeps
+  both until the next complete sync (decision 8), as with any other change.
+- **Required tests (Step 4c):** identity is unchanged when, between releases:
+  - booking URLs change;
+  - performances arrive in a different order;
+  - screens are renamed or missing;
+  - availability changes;
+  - another same-time screening (with a different or the same variant) is
+    added or removed.
 
 ### 6. Film identity and stable URLs
 
-| Case          | Identity                 | Slug (assigned once, never changed)  |
-| ------------- | ------------------------ | ------------------------------------ |
-| Has a TMDB id | `films.tmdb_id` (unique) | `<title>-<tmdbId>`, e.g. `alien-348` |
-| No TMDB id    | Normalised title         | `<title>`, e.g. `secret-screening`   |
+| Case                                              | Identity                                             | Slug (assigned once, never changed)    |
+| ------------------------------------------------- | ---------------------------------------------------- | -------------------------------------- |
+| Has a TMDB id                                     | `films.tmdb_id` (unique)                             | `<title>-<tmdbId>`, e.g. `alien-348`   |
+| No TMDB id                                        | Normalised title                                     | `<title>`, e.g. `secret-screening`     |
+| Programme (`multiple-movies`, e.g. a double bill) | A programme key (below), never a component's TMDB id | `<title>`, with `-2`, `-3`... if taken |
+
+**Programmes (double bills and similar)** are standalone entries with their
+own stable identity (decided 2026-12-01):
+
+- They're **never attached to one component film's TMDB id**, so a double
+  bill doesn't appear as a screening of only one of its films.
+- **Programme key:**
+  - with component TMDB ids: `programme:<sorted component ids>` (e.g.
+    `programme:78+335984`), so the same pairing is one entry across venues
+    whatever each venue calls it;
+  - without them: scoped to the venue, `programme:<venue id>:<normalised
+title>`, so **unrelated programmes are never merged just because their
+    titles match**.
+- Stored in a new unique `films.programme_key` column, together with a
+  `films.kind` (`film` | `programme`). This needs a migration in Step 4c.
+- Linking a programme to its component films (e.g. "also showing as part of
+  a double bill") is possible later, using the stored component ids.
 
 - The title is the most common title across venues (ties: the shortest);
   runtime and certificate are chosen the same way.
@@ -234,7 +303,16 @@ authoritative source. A complete sync means:
 
 Records we deliberately leave out (excluded categories, past performances,
 unsafe booking URLs, which only drop the link) aren't validation failures and
-never block deletions.
+never block deletions. Showings in excluded categories are skipped before
+validation, so odd data in a quiz night can't block a cinema's deletions.
+Unknown extra fields and new format values are tolerated rather than
+rejected, so the source can grow without blocking deletions; fields we rely
+on (times, titles, ids) are strict.
+
+The runner (Step 4d) also checks that `index.json`'s release tag matches
+`latest.json`'s. If a new release appeared between the two requests, the run
+stops without writes, and the next run picks it up. A malformed index entry
+fails only that venue.
 
 **Freshness (staleness rule).** Every public screening query hides a venue's
 screenings when its **last complete sync is more than 3 days old**:
