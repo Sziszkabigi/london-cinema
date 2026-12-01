@@ -2,8 +2,11 @@
  * Seeds the LOCAL database with fake data: `pnpm db:seed`.
  *
  * Re-runnable without duplicates:
- * - venues and films are upserted by slug (insert, or update if they exist);
- * - venue mappings are inserted only if missing;
+ * - venues and films are upserted by slug (insert, or update if they exist)
+ *   and marked `origin: "seed"`, so `db:seed:clear` can identify them;
+ * - venue mappings are inserted only if missing. (Seed screenings are exempt
+ *   from the 3-day staleness rule by their source, so no sync times are
+ *   recorded: see src/domain/freshness.ts);
  * - screenings from the "seed" source are replaced: deleted, then inserted
  *   again for the current seed window (dates are relative to today, so
  *   re-running on another day moves the screenings along).
@@ -28,6 +31,7 @@ async function main() {
   const today = londonDateOf(new Date());
   const seedScreenings = buildSeedScreenings(today, SEED_PROGRAMME);
   console.log(`Seeding local database (today in London: ${today}) ...`);
+  const now = new Date();
 
   const result = await getDb().transaction(async (tx) => {
     // 2. Venues: upsert by slug, and make sure each has its "seed" mapping.
@@ -35,10 +39,10 @@ async function main() {
     for (const { slug, ...details } of SEED_VENUES) {
       const [row] = await tx
         .insert(venues)
-        .values({ slug, ...details })
+        .values({ slug, ...details, origin: "seed" })
         .onConflictDoUpdate({
           target: venues.slug,
-          set: { ...details, updatedAt: new Date() },
+          set: { ...details, updatedAt: now },
         })
         .returning({ id: venues.id });
       venueIds.set(slug, row.id);
@@ -54,10 +58,10 @@ async function main() {
     for (const { slug, ...details } of SEED_FILMS) {
       const [row] = await tx
         .insert(films)
-        .values({ slug, ...details })
+        .values({ slug, ...details, origin: "seed" })
         .onConflictDoUpdate({
           target: films.slug,
-          set: { ...details, updatedAt: new Date() },
+          set: { ...details, updatedAt: now },
         })
         .returning({ id: films.id });
       filmIds.set(slug, row.id);

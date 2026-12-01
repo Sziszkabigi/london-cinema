@@ -5,17 +5,23 @@ import { AREA_IDS, type AreaId, areaLabel } from "./areas";
 import type { VenueSummary } from "./listings";
 
 /** Display names for chain ids; venues without a chain are independents. */
-const CHAIN_LABELS: Record<string, string> = {
+const CHAIN_LABELS = {
   cineworld: "Cineworld",
   odeon: "ODEON",
   vue: "Vue",
   picturehouse: "Picturehouse",
   everyman: "Everyman",
-};
+} as const satisfies Record<string, string>;
+
+export type ChainId = keyof typeof CHAIN_LABELS;
+
+export const CHAIN_IDS = Object.keys(CHAIN_LABELS) as ChainId[];
 
 export function chainLabel(chain: string | null): string {
   if (chain === null) return "Independent";
-  return CHAIN_LABELS[chain] ?? chain;
+  return Object.hasOwn(CHAIN_LABELS, chain)
+    ? CHAIN_LABELS[chain as ChainId]
+    : chain;
 }
 
 export type VenueListItem = VenueSummary & {

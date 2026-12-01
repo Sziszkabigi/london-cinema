@@ -35,6 +35,13 @@ writing SQL.
 - Return `domain` types, so pages never depend on table shapes.
 - Take `now` as a parameter instead of reading the clock inside, so results
   are predictable and testable.
+- **Freshness** (ADR 0003, decision 8; arrives in Step 4d): every query that
+  returns screenings, or counts or lists things based on them, hides venues
+  whose last complete sync is older than `freshnessCutoff(now)`
+  (`src/domain/freshness.ts`). One shared condition, used everywhere, so
+  pages never disagree. It hides, never deletes. Only the development seed
+  (source exactly `seed`) is exempt; the SQL must match
+  `isScreeningSourceFresh()`.
 - Put the logic in pure, unit-tested functions in `src/domain`: time windows
   (`screeningWindow`) and grouping (`groupFilmListings`). Keep the SQL simple
   and index-friendly: filter on a `starts_at` range, never on expressions like

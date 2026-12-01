@@ -30,7 +30,6 @@ import {
   text,
   timestamp,
   unique,
-  uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 // ---------------------------------------------------------------------------
@@ -71,6 +70,17 @@ const sourceColumns = {
   sourceRef: text().notNull(),
 };
 
+/**
+ * Who created a venue or film row (ADR 0003): the development seed or real
+ * ingestion. `pnpm db:seed:clear` deletes only rows it can positively
+ * identify as seed data, and seed and ingest refuse to mix. An enum, so the
+ * database itself rejects any other value; no default, so every insert must
+ * state its origin explicitly.
+ */
+export const rowOrigin = pgEnum("row_origin", ["seed", "ingest"]);
+export type RowOrigin = (typeof rowOrigin.enumValues)[number];
+const origin = () => rowOrigin().notNull();
+
 // ---------------------------------------------------------------------------
 // venues: cinemas and other screening venues
 // ---------------------------------------------------------------------------
@@ -96,11 +106,19 @@ export const venues = pgTable(
      * yet doesn't block ingestion; it just won't appear under any area.
      */
     area: text().$type<AreaId>(),
+    // ADR 0003: `area` switches to broad region ids (src/domain/regions.ts)
+    // when ingestion lands. The column keeps its name to avoid a rename.
+    /**
+     * Local area shown with the venue, e.g. "Greenwich" (ADR 0003). Curated
+     * in src/config/venues.ts. Null when none fits.
+     */
+    neighbourhood: text(),
     address: text().notNull(),
     /** Coordinates for maps and "near me". Nullable: not every source has them. */
     latitude: doublePrecision(),
     longitude: doublePrecision(),
     websiteUrl: text(),
+    origin: origin(),
     ...timestamps,
   },
   (t) => [unique("venues_slug_unique").on(t.slug)],
@@ -124,6 +142,26 @@ export const venueSources = pgTable(
       .references(() => venues.id, { onDelete: "cascade" }),
     ...sourceColumns,
     createdAt: timestamps.createdAt,
+    // Per-venue sync state (ADR 0003). Three levels, each a stronger claim:
+    //
+    //   attempted  ingest looked at this venue (even if it was missing from
+    //              the index or its download failed)
+    //   processed  a release's file for this venue was downloaded completely
+    //              and parsed, and its valid screenings were upserted. Normal
+    //              runs skip venues already processed for the current release
+    //              and retry all others (missing, failed downloads).
+    //   complete   processed, AND the file was non-empty, every record
+    //              validated, and the deletion guard passed: our stored
+    //              listings fully match the source. Only this refreshes
+    //              freshness: public pages hide a venue's screenings when
+    //              its last complete sync is more than 3 days old.
+    lastAttemptedAt: timestamptz(),
+    lastProcessedRelease: text(),
+    lastProcessedAt: timestamptz(),
+    lastCompleteRelease: text(),
+    lastCompleteSyncAt: timestamptz(),
+    /** Why the last attempt wasn't complete (cleared by a complete sync). */
+    lastError: text(),
   },
   (t) => [
     // A source's venue id maps to exactly one of our venues...
@@ -161,6 +199,7 @@ export const films = pgTable(
     posterPath: text(),
     /** When details were last fetched from TMDB; null if never. */
     tmdbFetchedAt: timestamptz(),
+    origin: origin(),
     ...timestamps,
   },
   (t) => [
@@ -215,6 +254,15 @@ export const screenings = pgTable(
       .default(sql`'{}'::text[]`),
     /** Free-text notes from the source, e.g. "Telugu language", "+ Q&A". */
     notes: text(),
+    /**
+     * Special occasions (ADR 0003): "intro", "q-and-a", "in-conversation",
+     * "panel", "guest-appearance", "live-score", "premiere", "preview".
+     * An array like `formats`; stored now, shown in the UI later.
+     */
+    occasions: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
 
     ...sourceColumns,
     /**
@@ -250,6 +298,21 @@ export const ingestRunStatus = pgEnum("ingest_run_status", [
   "running",
   "succeeded",
   "failed",
+  // Some venues failed or were skipped; they're retried by the next run.
+  // (New values are appended: PostgreSQL adds enum values at the end.)
+  "partial",
+]);
+
+/**
+ * How a run was started (ADR 0003):
+ * - normal: process venues not yet processed for the current release;
+ * - forced: `--force`, reprocess venues even if already synced;
+ * - targeted: `--venue <slug>`, process one venue only.
+ */
+export const ingestRunMode = pgEnum("ingest_run_mode", [
+  "normal",
+  "forced",
+  "targeted",
 ]);
 
 export const ingestRuns = pgTable(
@@ -260,22 +323,27 @@ export const ingestRuns = pgTable(
     /** The source's release identifier, e.g. Clusterflick's "20261130.055940". */
     releaseTag: text(),
     status: ingestRunStatus().notNull().default("running"),
+    mode: ingestRunMode().notNull().default("normal"),
     startedAt: timestamptz().notNull().defaultNow(),
     finishedAt: timestamptz(),
-    /** Counts of rows written, for monitoring. */
+    /** Counts and warnings, for monitoring. */
     stats: jsonb().$type<{
+      /** Venues processed in this run, and how many of those were complete. */
       venues: number;
+      completeVenues?: number;
       films: number;
       screenings: number;
+      deleted?: number;
+      /** Configured venues missing from the source's index (a warning). */
+      missingVenues?: string[];
+      /** Venues whose download or parsing failed (retried next run). */
+      failedVenues?: string[];
+      warnings?: string[];
     }>(),
     error: text(),
   },
-  (t) => [
-    // Idempotency: a release can be *successfully* ingested only once.
-    // A partial unique index applies only to rows matching its WHERE clause,
-    // so failed attempts at the same release can be retried.
-    uniqueIndex("ingest_runs_source_release_tag_succeeded_idx")
-      .on(t.source, t.releaseTag)
-      .where(sql`${t.status} = 'succeeded'`),
-  ],
+  // No unique index on (source, release_tag): a release can legitimately be
+  // run many times (retrying missing or failed venues). Duplicate work is
+  // prevented per venue (`venue_sources.last_processed_release`), and
+  // concurrent runs by an advisory lock. See ADR 0003, decision 7.
 );

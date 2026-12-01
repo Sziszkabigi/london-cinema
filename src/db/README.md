@@ -14,9 +14,17 @@ The database schema (Drizzle ORM) and the database client.
   - `index.ts`: writes everything in one transaction.
   - Re-runnable: venues and films are upserted by slug, and `seed` screenings
     are replaced. Rows from other sources are never touched.
+  - Seed venues and films get `origin: "seed"`. Seed screenings are exempt
+    from the 3-day staleness rule by their source (`src/domain/freshness.ts`).
 
 **Migrations:** `0000_init` (all tables), `0001_add_venue_area` (`venues.area`,
-a nullable area id; see `src/domain/areas.ts`).
+a nullable area id; see `src/domain/areas.ts`), and
+`0002_ingestion_tracking_and_occasions` (ADR 0003): `venues.neighbourhood`,
+`origin` on venues and films, the sync-level columns on `venue_sources`,
+`screenings.occasions`, `ingest_runs.mode` and the `partial` status, and the
+release unique index removed. Its `origin` backfill (a `row_origin` enum)
+is hand-edited and guarded: it aborts if any ingest run, non-seed screening
+or non-seed venue mapping exists.
 
 **Tables:** `venues` (curated) ─< `venue_sources` (each source's venue id),
 `venues` ─< `screenings` >─ `films`, and `ingest_runs` (a run log). Identity

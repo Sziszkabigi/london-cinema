@@ -11,7 +11,7 @@
 
 import type { AreaId } from "@/domain/areas";
 
-export const SEED_SOURCE = "seed";
+export { SEED_SOURCE } from "@/domain/sources";
 
 export type SeedVenue = {
   slug: string;

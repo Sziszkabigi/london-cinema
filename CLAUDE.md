@@ -102,6 +102,18 @@ See `README.md` and `docs/decisions/`. Key rules:
   - Use the generated `PageProps<"/route/[param]">` types. `pnpm typecheck`
     runs `next typegen` first, so they exist even on a fresh checkout.
 - Store times in UTC (`timestamptz`) and display them in `Europe/London`.
+- Ingestion must follow `docs/decisions/0003-clusterflick-ingestion.md`:
+  - only configured venues (`src/config/venues.ts`)
+  - venue identity in `source_ref`
+  - per-venue sync levels (attempted, processed, complete) and retries
+    (`src/ingest/sync-plan.ts`)
+  - no deletions unless the venue's sync is complete
+  - public screening queries hide venues whose last complete sync is over
+    3 days old (`src/domain/freshness.ts`). Hide, never delete. Only the
+    development seed (source exactly `seed`) is exempt.
+  - TMDB fields never stored except the TMDB id
+  - seed and ingested data never mixed (`origin` / `source` = `seed`), and
+    seed cleanup deletes only positively identified seed rows
 - Data model and ingestion must follow `docs/decisions/0002-data-model-and-sync.md`:
   - curated venues mapped through `venue_sources`
   - one authoritative source per venue

@@ -63,6 +63,9 @@ Key decisions are recorded as Architecture Decision Records in
 - [0002: data model and sync](docs/decisions/0002-data-model-and-sync.md):
   identity across sources, flag meanings, and how changed or removed
   screenings are handled
+- [0003: Clusterflick ingestion](docs/decisions/0003-clusterflick-ingestion.md):
+  the 77 venues, regions and neighbourhoods, film identity and URLs, release
+  tracking, and when deletions are allowed
 
 Current limitations and technical debt are tracked in
 [`docs/known-limitations.md`](docs/known-limitations.md).

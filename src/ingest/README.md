@@ -7,7 +7,13 @@ script on a schedule (`pnpm ingest`), never inside the website.
 check for new data → retrieve → validate (Zod) → transform → enrich (TMDB) → load
 ```
 
-**Planned layout**
+**Layout**
+
+- `sync-plan.ts`: pure rules for a run (ADR 0003): which venues to process
+  or retry, sync levels (attempted, processed, complete), when deletions are
+  allowed, and the run status with its 25% thresholds. Fully unit-tested.
+
+**Planned**
 
 - `sources/`: one folder per data source behind a shared `ListingsSource`
   interface. The first is `clusterflick/`.
@@ -40,5 +46,8 @@ check for new data → retrieve → validate (Zod) → transform → enrich (TMD
   cleanup removes old past screenings.
 - Safety guard: if a venue's incoming data is empty or suspiciously small,
   skip deletions and record a warning on `ingest_runs`.
+- Deletions only on a **complete** sync, the only kind that refreshes a
+  venue's freshness ([ADR 0003](../../docs/decisions/0003-clusterflick-ingestion.md),
+  decisions 7 and 8).
 - Flags (`sold_out`, accessibility): `true` = reported by the source,
   `false` = not indicated.

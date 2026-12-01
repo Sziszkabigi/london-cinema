@@ -15,6 +15,13 @@
       "when": 1796054239700,
       "tag": "0001_add_venue_area",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796127454880,
+      "tag": "0002_ingestion_tracking_and_occasions",
+      "breakpoints": true
     }
   ]
 }
