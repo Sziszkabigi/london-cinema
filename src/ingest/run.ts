@@ -35,6 +35,8 @@ import {
   upsertVenue,
   writeVenueState,
 } from "./load";
+import { cachedVenueFiles } from "./cache";
+import { cleanup } from "./cleanup";
 import type { ClusterflickClient } from "./sources/clusterflick/client";
 import {
   type IndexVenue,
@@ -69,6 +71,19 @@ export type IngestOptions = {
   /** Injected in tests; defaults to the real clock. */
   now?: () => Date;
   concurrency?: number;
+  /** Cache venue files per release here (`.cache/ingest`); off when omitted. */
+  cacheDir?: string;
+  /**
+   * A reviewed shrink override (ADR 0003, decision 14), only for a targeted
+   * run. `release` and `expectDeletions` are what the person reviewed in a
+   * dry run; both null while previewing.
+   */
+  acceptShrink?: { release: string | null; expectDeletions: number | null };
+  /**
+   * Clean up old screenings and long-unseen films after a succeeded or
+   * partial run (ADR 0003, decision 13). On unless set to false.
+   */
+  cleanup?: boolean;
   log?: (message: string) => void;
 };
 
@@ -86,6 +101,14 @@ export type IngestResult =
     };
 
 export type RunStats = {
+  cleanup?: { screenings: number; films: number; skipped?: string };
+  acceptedShrink?: {
+    venue: string;
+    release: string;
+    stored: number;
+    incoming: number;
+    deleted: number;
+  };
   venues: number;
   completeVenues: number;
   films: number;
@@ -129,6 +152,8 @@ export async function runIngestUnlocked(
     targetSlug,
     now: clock = () => new Date(),
     concurrency = 4,
+    cacheDir,
+    cleanup: runCleanup = true,
     log = () => {},
   } = options;
   const configured = options.venues.filter(
@@ -195,6 +220,9 @@ export async function runIngestUnlocked(
     // --- 3. Release and index ------------------------------------------------
     releaseTag = await client.getLatestReleaseTag();
     const index = await client.getIndex(); // throws if the licence changed
+    const files = cacheDir
+      ? cachedVenueFiles(client.getVenueFile, { dir: cacheDir, releaseTag })
+      : { getVenueFile: client.getVenueFile, hits: () => 0 };
     if (index.releases.data.tag !== releaseTag) {
       return finish("failed", {
         error: `A new release appeared during the run (${releaseTag} → ${index.releases.data.tag}); nothing written, the next run picks it up`,
@@ -204,6 +232,32 @@ export async function runIngestUnlocked(
 
     // --- 4. Plan ---------------------------------------------------------------
     const state = await readVenueState(db, configured);
+
+    // --accept-shrink: tied to one venue and the release that was reviewed.
+    const { acceptShrink } = options;
+    if (acceptShrink) {
+      const target = targetSlug ? state.get(targetSlug) : undefined;
+      if (mode !== "targeted" || !targetSlug) {
+        return finish("failed", { error: "--accept-shrink needs --venue" });
+      }
+      if (
+        acceptShrink.release !== null &&
+        acceptShrink.release !== releaseTag
+      ) {
+        return finish("failed", {
+          error: `--accept-shrink was reviewed for release ${acceptShrink.release}, but the current release is ${releaseTag}: nothing written. Review again with --dry-run.`,
+        });
+      }
+      if (
+        !target ||
+        target.lastProcessedRelease !== releaseTag ||
+        !target.lastError?.includes("deletion guard tripped")
+      ) {
+        return finish("failed", {
+          error: `--accept-shrink: the deletion guard didn't trip for ${targetSlug} in release ${releaseTag}, so there is nothing to accept.`,
+        });
+      }
+    }
     const plan = planRun({
       releaseTag,
       mode,
@@ -258,7 +312,7 @@ export async function runIngestUnlocked(
       }
       let json: unknown;
       try {
-        json = await client.getVenueFile(entry.venue.data);
+        json = await files.getVenueFile(entry.venue.data);
       } catch (error) {
         return failed(error instanceof Error ? error.message : String(error));
       }
@@ -305,6 +359,7 @@ export async function runIngestUnlocked(
       db,
       filmPlan,
       candidates.map((c) => c.identityKey),
+      runStartedAt,
     );
     stats.films = candidates.length;
     stats.warnings.push(...identityWarnings(candidates));
@@ -329,7 +384,21 @@ export async function runIngestUnlocked(
           runStartedAt,
           now,
           statePatch: venueStatePatch,
+          ...(acceptShrink && d.config.slug === targetSlug
+            ? {
+                acceptShrink: { expectDeletions: acceptShrink.expectDeletions },
+              }
+            : {}),
         });
+        if (acceptShrink && d.config.slug === targetSlug) {
+          stats.acceptedShrink = {
+            venue: d.config.slug,
+            release: releaseTag,
+            stored: result.stored,
+            incoming: result.upserted,
+            deleted: result.deleted,
+          };
+        }
         outcomes.push(result.outcome);
         stats.venues += 1;
         stats.screenings += result.upserted;
@@ -344,7 +413,29 @@ export async function runIngestUnlocked(
       }
     }
 
-    return finish(runStatus(outcomes));
+    if (files.hits() > 0)
+      log(`Served ${files.hits()} venue file(s) from the cache`);
+    const status = runStatus(outcomes);
+
+    // Cleanup: only after a run that didn't fail, inside the same lock.
+    if (runCleanup && status !== "failed") {
+      try {
+        const report = await cleanup(db, { now: clock(), apply: true });
+        stats.cleanup = {
+          screenings: report.screenings,
+          films: report.films,
+          ...(report.skipped ? { skipped: report.skipped } : {}),
+        };
+        if (report.skipped) {
+          stats.warnings.push(`Cleanup skipped: ${report.skipped}`);
+        }
+      } catch (error) {
+        stats.warnings.push(
+          `Cleanup failed, nothing deleted: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
+    return finish(status);
   } catch (error) {
     // Release/index problems (network, format, licence) and unexpected
     // errors: the run fails. Venues already synced keep their writes.
@@ -359,7 +450,14 @@ async function readVenueState(
   db: Executor,
   configured: readonly VenueConfig[],
 ): Promise<
-  Map<string, { venueSourceId: number; lastProcessedRelease: string | null }>
+  Map<
+    string,
+    {
+      venueSourceId: number;
+      lastProcessedRelease: string | null;
+      lastError: string | null;
+    }
+  >
 > {
   if (configured.length === 0) return new Map();
   const rows = await db
@@ -367,6 +465,7 @@ async function readVenueState(
       slug: venues.slug,
       venueSourceId: venueSources.id,
       lastProcessedRelease: venueSources.lastProcessedRelease,
+      lastError: venueSources.lastError,
     })
     .from(venueSources)
     .innerJoin(venues, eq(venues.id, venueSources.venueId))

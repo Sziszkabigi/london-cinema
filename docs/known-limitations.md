@@ -32,6 +32,15 @@ grouped by the phase expected to address them.
 - **Old film URLs can stop working** when an unmatched film's screenings move
   to an existing TMDB film. Redirects are future work.
 
+- **Very large pages with real data** (e.g. 16 MB of HTML for a film with
+  7,620 upcoming showtimes). Requirements for a separate UI and performance
+  phase: [docs/plans/ui-performance.md](plans/ui-performance.md).
+- **Deleted films' URLs return 404** (after 90 days unseen with no
+  screenings). Redirects, `410 Gone` and a sitemap of current films are
+  future work (ADR 0003, decision 13).
+- **Scheduled imports are prepared but disabled** until deployment
+  ([docs/plans/ingestion-operations.md](plans/ingestion-operations.md)).
+
 ## Phase 5: TMDB
 
 - **Posters are typographic placeholders.** `FilmPoster` will show TMDB images

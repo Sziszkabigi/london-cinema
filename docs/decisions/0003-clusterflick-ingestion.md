@@ -508,13 +508,78 @@ removed).
   parallel, a 30-second timeout, 3 retries with backoff, and a plain
   `User-Agent: LondonCinema/0.1`. That's about 15 MB per full release.
 - Raw files are kept in `.cache/ingest/<tag>/` (git-ignored) so transforms
-  can be re-run without downloading again.
+  can be re-run without downloading again (implemented in Step 4f: atomic
+  writes, never reused across releases, newest 3 releases kept,
+  `--no-cache`).
 - Scheduling uses GitHub Actions cron, four times a day. It's enabled once a
   production database exists, which comes with deployment. Until then, ingest
   runs manually and locally.
 - Everything stays free: Clusterflick (free), Neon free tier (about 30k
   future screenings, tens of MB), GitHub Actions (unlimited for public
   repositories). No paid services.
+
+### 13. Data retention and cleanup (decided 2026-12-01, Step 4f)
+
+After every `succeeded` or `partial` run, inside its advisory lock
+(`src/ingest/cleanup.ts`):
+
+- **Past screenings** are deleted **7 days after they started**. No page
+  shows them; a week of history helps debugging. Seed rows and future
+  screenings can never match.
+- **Ingested films** are deleted only when they have **no screenings left**
+  and the source **hasn't reported them for 90 days**
+  (`films.last_seen_at`, set on every run; migration `0005`). Seed films are
+  never touched.
+- **Venues are never deleted** (they're configured, ADR 0003 decision 2).
+- **Safeguards:**
+  - skipped if the clock is earlier than the last finished run;
+  - skipped if a rule would delete more than its cap (20,000 screenings or
+    1,000 films per run);
+  - one transaction that re-checks the planned counts;
+  - never after a failed run;
+  - dry runs report the counts;
+  - `--no-cleanup` skips it.
+- **A film that returns** after deletion is created again by normal
+  ingestion. It keeps its old slug if that's still free; otherwise it gets
+  `-2`.
+
+**URL and SEO implications of deleting films:**
+
+- While a film row exists, its identity and URL never change (decision 6).
+  Its page keeps working after its last screening, with an empty schedule.
+- After deletion (at least 90 days unseen and no screenings), its URL returns
+  **404**. Search engines drop it after recrawling; external links and
+  bookmarks break.
+- If the same film returns later, it usually gets the same slug back (it's
+  built from the title and TMDB id), so old links work again. If the slug
+  was taken meanwhile, it gets a new one.
+- Mitigations for a later phase: a `film_slug_redirects` table (301 from
+  deleted or changed slugs to the current film), `410 Gone` for deliberately
+  removed films, and a sitemap that lists only films with upcoming
+  screenings.
+
+### 14. Accepting a genuine shrink (decided 2026-12-01, Step 4f)
+
+When a cinema genuinely cuts its programme by more than half, the 50% guard
+trips on every release and the venue would go stale. A person can accept
+it, **for one venue and the one release they reviewed**:
+
+```
+pnpm ingest --venue <slug> --accept-shrink --dry-run
+pnpm ingest --venue <slug> --accept-shrink --release <tag> --expect-deletions <n>
+```
+
+- Only with `--venue`. Refused unless the guard tripped for **that venue in
+  that release**.
+- Refused, writing nothing, if the current release differs from the
+  reviewed `--release`.
+- If the number of deletions differs from `--expect-deletions`, the venue's
+  transaction is rolled back: nothing changes.
+- Only the 50% guard is overridden. The file must still be complete,
+  non-empty and fully valid.
+- Recorded in `ingest_runs.stats.acceptedShrink` (venue, release, stored,
+  incoming, deleted).
+- Never automatic.
 
 ## Consequences
 

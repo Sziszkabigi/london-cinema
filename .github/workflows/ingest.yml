@@ -1,0 +1,80 @@
+# Scheduled ingestion from Clusterflick into the production database
+# (ADR 0003; docs/plans/ingestion-operations.md).
+#
+# PREPARED BUT DISABLED. Scheduled runs are skipped unless BOTH exist:
+#   1. the repository variable SCHEDULED_INGEST = "enabled"
+#      (Settings → Secrets and variables → Actions → Variables), and
+#   2. a GitHub environment "production" with the DATABASE_URL secret.
+# Neither exists until deployment. Manual runs (workflow_dispatch) also need
+# the environment, and default to a dry run.
+#
+# Safety: one run at a time (this concurrency group, plus the database
+# advisory lock); never cancelled halfway; never runs migrations (ingest
+# refuses while migrations are pending); read-only repository permissions.
+name: Ingest
+
+on:
+  schedule:
+    # Four times a day (UTC). Clusterflick published at 07:35 UTC on
+    # 2026-12-01; a run with no new release finishes in under a second.
+    - cron: "15 1 * * *"
+    - cron: "45 7 * * *"
+    - cron: "15 13 * * *"
+    - cron: "15 19 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run (roll everything back)"
+        type: boolean
+        default: true
+      force:
+        description: "Reprocess every venue for the current release"
+        type: boolean
+        default: false
+      venue:
+        description: "Only this venue (our slug, e.g. odeon-greenwich)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ingest
+  cancel-in-progress: false
+
+jobs:
+  ingest:
+    if: github.event_name == 'workflow_dispatch' || vars.SCHEDULED_INGEST == 'enabled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Ingest
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          # Inputs are passed as environment variables, never interpolated
+          # into the script, and the venue is validated as a slug.
+          DRY_RUN: ${{ inputs.dry_run }}
+          FORCE: ${{ inputs.force }}
+          VENUE: ${{ inputs.venue }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [ "${DRY_RUN:-false}" = "true" ]; then args+=(--dry-run); fi
+          if [ "${FORCE:-false}" = "true" ]; then args+=(--force); fi
+          if [ -n "${VENUE:-}" ]; then
+            if ! [[ "$VENUE" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
+              echo "::error::Invalid venue slug"; exit 1
+            fi
+            args+=(--venue "$VENUE")
+          fi
+          pnpm ingest "${args[@]}" | tee ingest.log
+          { echo '```'; cat ingest.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

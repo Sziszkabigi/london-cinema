@@ -46,7 +46,8 @@ pnpm db:migrate   # apply pending migrations; ask the user before running
 pnpm db:studio    # browse the database in a local web UI (server bound to 127.0.0.1:4983 on purpose)
 pnpm db:seed      # fake data into the LOCAL database only (refuses non-local hosts, NODE_ENV=production, and once real data exists)
 pnpm db:seed:clear # show which seed rows would be deleted; --confirm deletes them (ask the user first)
-pnpm ingest       # import from Clusterflick; --dry-run [--simulate-seed-clear] rolls back; --force; --venue <slug> (ask before a real run)
+pnpm ingest       # import from Clusterflick; --dry-run [--simulate-seed-clear] rolls back; --force; --venue <slug>; --no-cache; --no-cleanup (ask before a real run)
+                  # --venue <slug> --accept-shrink --dry-run, then --release <tag> --expect-deletions <n> (ADR 0003 decision 14; ask first)
 ```
 
 - The local database runs in Docker as Compose project `london-cinema`. The user
@@ -117,6 +118,12 @@ See `README.md` and `docs/decisions/`. Key rules:
   - TMDB fields never stored except the TMDB id
   - seed and ingested data never mixed (`origin` / `source` = `seed`), and
     seed cleanup deletes only positively identified seed rows
+  - cleanup after runs: past screenings after 7 days; ingested films with no
+    screenings and unseen for 90 days; venues never (decision 13)
+  - ingest refuses while migrations are pending; scheduled imports
+    (`.github/workflows/ingest.yml`) stay disabled until deployment
+  - Drizzle: correlated subqueries only in WHERE clauses (in a select
+    list, column names aren't qualified)
 - Data model and ingestion must follow `docs/decisions/0002-data-model-and-sync.md`:
   - curated venues mapped through `venue_sources`
   - one authoritative source per venue

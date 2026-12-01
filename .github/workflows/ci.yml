@@ -1,0 +1,71 @@
+# Continuous integration: lint, type check, formatting, unit tests, database
+# integration tests and a production build, on every push and pull request.
+#
+# - Read-only: no secrets, no deployments, and never touches a real database
+#   (the database tests use a throwaway PostgreSQL service container).
+# - Free for public repositories.
+# - The scheduled ingestion workflow is separate and not enabled yet
+#   (docs/plans/ingestion-operations.md).
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  # One run per branch or pull request; a new push cancels the previous run.
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Lint, types, format, unit tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # Installs the pnpm version from package.json's "packageManager".
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm build
+
+  database-tests:
+    name: Database integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: london_cinema
+          # A throwaway container that exists only for this job: not a secret.
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: london_cinema
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U london_cinema"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # The tests derive and use london_cinema_test from this (never the
+      # app database itself; see src/db/test-database.ts).
+      DATABASE_URL: postgres://london_cinema:ci-only-password@localhost:5432/london_cinema
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:db

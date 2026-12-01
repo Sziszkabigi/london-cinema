@@ -217,6 +217,14 @@ export const films = pgTable(
     posterPath: text(),
     /** When details were last fetched from TMDB; null if never. */
     tmdbFetchedAt: timestamptz(),
+    /**
+     * When ingestion last saw this film in its source (set on every run for
+     * every film the source still reports). Cleanup deletes an ingested film
+     * only when it has no screenings left AND it hasn't been seen for 90 days
+     * (ADR 0003, decision 13). Existing rows start at the migration time,
+     * which can only delay their cleanup.
+     */
+    lastSeenAt: timestamptz().notNull().defaultNow(),
     origin: origin(),
     ...timestamps,
   },
@@ -369,6 +377,20 @@ export const ingestRuns = pgTable(
       /** Venues whose download or parsing failed (retried next run). */
       failedVenues?: string[];
       warnings?: string[];
+      /** Cleanup after the run (ADR 0003, decision 13). */
+      cleanup?: {
+        screenings: number;
+        films: number;
+        skipped?: string;
+      };
+      /** A reviewed `--accept-shrink` override (ADR 0003, decision 14). */
+      acceptedShrink?: {
+        venue: string;
+        release: string;
+        stored: number;
+        incoming: number;
+        deleted: number;
+      };
     }>(),
     error: text(),
   },

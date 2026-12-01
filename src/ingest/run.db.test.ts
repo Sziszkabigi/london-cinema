@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { asc, desc, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import type { VenueConfig } from "@/config/venue-config";
 import { closeDb, getDb } from "@/db/client";
@@ -440,6 +440,175 @@ describe("modes", () => {
       { mode: "forced", status: "succeeded" },
       { mode: "targeted", status: "succeeded" },
     ]);
+  });
+});
+
+describe("--accept-shrink (reviewed, venue- and release-specific)", () => {
+  /** Release r1: 10 screenings at alpha. Release r2: 4 of them, so the guard trips. */
+  async function trippedGuard() {
+    await ingest({ tag: "r1", files: allFiles(10) });
+    const files = allFiles(10);
+    const alpha = files["alpha.example"][0] as Raw;
+    alpha.performances = (alpha.performances as Raw[]).filter((_, n) =>
+      [0, 3, 6, 9].includes(n),
+    );
+    await ingest({ tag: "r2", files });
+    expect((await mapping("test-alpha")).lastError).toContain(
+      "deletion guard tripped",
+    );
+    return files;
+  }
+  const targeted = (release: string | null, expectDeletions: number | null) =>
+    ({
+      mode: "targeted",
+      targetSlug: "test-alpha",
+      acceptShrink: { release, expectDeletions },
+    }) as const;
+
+  test("the reviewed venue, release and count: deletions applied, venue complete again", async () => {
+    const files = await trippedGuard();
+    const { result } = await ingest({ tag: "r2", files }, targeted("r2", 6));
+    expect(result).toMatchObject({ status: "succeeded" });
+    if (result.kind !== "finished") throw new Error("expected a finished run");
+    expect(result.stats.acceptedShrink).toEqual({
+      venue: "test-alpha",
+      release: "r2",
+      stored: 10,
+      incoming: 4,
+      deleted: 6,
+    });
+    expect(await screeningsAt("test-alpha")).toHaveLength(4);
+    expect(await mapping("test-alpha")).toMatchObject({
+      lastError: null,
+      lastCompleteRelease: "r2",
+    });
+    const [run] = await db()
+      .select()
+      .from(ingestRuns)
+      .orderBy(desc(ingestRuns.id))
+      .limit(1);
+    expect(run.stats?.acceptedShrink?.deleted).toBe(6);
+  });
+
+  test("a different release than the one reviewed: refused, nothing written", async () => {
+    const files = await trippedGuard();
+    const { result } = await ingest({ tag: "r3", files }, targeted("r2", 6));
+    expect(result).toMatchObject({
+      status: "failed",
+      error: expect.stringContaining("reviewed for release r2"),
+    });
+    expect(await screeningsAt("test-alpha")).toHaveLength(10);
+  });
+
+  test("a different number of deletions than reviewed: the venue is rolled back", async () => {
+    const files = await trippedGuard();
+    const { result } = await ingest({ tag: "r2", files }, targeted("r2", 5));
+    expect(result).toMatchObject({ status: "failed" });
+    if (result.kind === "finished")
+      expect(result.stats.failedVenues).toEqual(["test-alpha"]);
+    expect(await screeningsAt("test-alpha")).toHaveLength(10);
+    expect((await mapping("test-alpha")).lastError).toContain(
+      "deletion guard tripped",
+    );
+  });
+
+  test("refused when the guard didn't trip for this venue and release", async () => {
+    await ingest({ tag: "r1", files: allFiles(10) });
+    const { result } = await ingest(
+      { tag: "r1", files: allFiles(10) },
+      targeted("r1", 0),
+    );
+    expect(result).toMatchObject({
+      status: "failed",
+      error: expect.stringContaining("nothing to accept"),
+    });
+  });
+
+  test("tied to one venue: other venues are untouched", async () => {
+    const files = await trippedGuard();
+    const before = await screeningsAt("test-bravo");
+    await ingest({ tag: "r2", files }, targeted("r2", 6));
+    expect(await screeningsAt("test-bravo")).toEqual(before);
+  });
+
+  test("never without --venue", async () => {
+    const files = await trippedGuard();
+    const { result } = await ingest(
+      { tag: "r2", files },
+      {
+        mode: "normal",
+        acceptShrink: { release: "r2", expectDeletions: 6 },
+      },
+    );
+    expect(result).toMatchObject({
+      status: "failed",
+      error: expect.stringContaining("needs --venue"),
+    });
+    expect(await screeningsAt("test-alpha")).toHaveLength(10);
+  });
+
+  test("an empty file can never be accepted", async () => {
+    await ingest({ tag: "r1", files: allFiles(10) });
+    const files = { ...allFiles(10), "alpha.example": [] };
+    await ingest({ tag: "r2", files });
+    const { result } = await ingest({ tag: "r2", files }, targeted("r2", 10));
+    expect(result).toMatchObject({ status: "failed" });
+    expect(await screeningsAt("test-alpha")).toHaveLength(10);
+  });
+});
+
+describe("cleanup after a run", () => {
+  test("runs after a successful run and is recorded; never after a failed one", async () => {
+    const { result } = await ingest({ tag: "r1", files: allFiles() });
+    if (result.kind !== "finished") throw new Error("expected a finished run");
+    expect(result.stats.cleanup).toEqual({ screenings: 0, films: 0 });
+
+    const failed = await ingest({
+      tag: "r2",
+      indexTag: "r3",
+      files: allFiles(),
+    });
+    if (failed.result.kind !== "finished")
+      throw new Error("expected a finished run");
+    expect(failed.result.status).toBe("failed");
+    expect(failed.result.stats.cleanup).toBeUndefined();
+  });
+
+  test("runs after a partial run too", async () => {
+    const { result } = await ingest({
+      tag: "r1",
+      files: {
+        ...allFiles(),
+        "alpha.example": new ClusterflickError("HTTP 503", true),
+      },
+    });
+    if (result.kind !== "finished") throw new Error("expected a finished run");
+    expect(result.status).toBe("partial");
+    expect(result.stats.cleanup).toEqual({ screenings: 0, films: 0 });
+  });
+
+  test("never when the run is refused (seed data) or locked out", async () => {
+    await db()
+      .insert(films)
+      .values({ slug: "s", title: "S", identityKey: "tmdb:1", origin: "seed" });
+    const refused = await ingest({ tag: "r1", files: allFiles() });
+    expect(refused.result).toMatchObject({ kind: "refused" });
+    expect(await db().select().from(ingestRuns)).toEqual([]); // no run, no cleanup
+  });
+
+  test("never with --no-cleanup", async () => {
+    const { result } = await ingest(
+      { tag: "r1", files: allFiles() },
+      { cleanup: false },
+    );
+    if (result.kind !== "finished") throw new Error("expected a finished run");
+    expect(result.stats.cleanup).toBeUndefined();
+  });
+
+  test("records when each film was last seen", async () => {
+    await ingest({ tag: "r1", files: allFiles() });
+    const [alien] = await db().select().from(films);
+    expect(alien.lastSeenAt).toEqual(NOW);
   });
 });
 

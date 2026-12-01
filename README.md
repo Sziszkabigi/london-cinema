@@ -67,6 +67,10 @@ Key decisions are recorded as Architecture Decision Records in
   the 77 venues, regions and neighbourhoods, film identity and URLs, release
   tracking, and when deletions are allowed
 
+Plans awaiting approval or a later phase are in
+[`docs/plans/`](docs/plans/): ingestion operations (cleanup, `--accept-shrink`,
+scheduled imports) and UI and performance with real data.
+
 Current limitations and technical debt are tracked in
 [`docs/known-limitations.md`](docs/known-limitations.md).
 

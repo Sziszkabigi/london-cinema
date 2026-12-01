@@ -103,8 +103,10 @@ export async function applyFilmPlan(
   db: Executor,
   plan: FilmPlan,
   identityKeys: readonly string[],
+  /** When the source last reported these films (the run's start). */
+  seenAt: Date,
 ): Promise<Map<string, number>> {
-  const now = new Date();
+  const now = seenAt;
   await db.transaction(async (tx) => {
     // Re-keys first, so their new identity keys exist before anything else.
     for (const a of plan.adopt) {
@@ -116,6 +118,7 @@ export async function applyFilmPlan(
           title: a.title,
           runtimeMinutes: a.runtimeMinutes,
           certificate: a.certificate,
+          lastSeenAt: seenAt,
           updatedAt: now,
         })
         .where(eq(films.id, a.id));
@@ -128,14 +131,19 @@ export async function applyFilmPlan(
           runtimeMinutes: u.runtimeMinutes,
           certificate: u.certificate,
           componentTmdbIds: u.componentTmdbIds,
+          lastSeenAt: seenAt,
           updatedAt: now,
         })
         .where(eq(films.id, u.id));
     }
     for (const batch of chunks(plan.create)) {
-      await tx
-        .insert(films)
-        .values(batch.map((c) => ({ ...c, origin: "ingest" as const })));
+      await tx.insert(films).values(
+        batch.map((c) => ({
+          ...c,
+          origin: "ingest" as const,
+          lastSeenAt: seenAt,
+        })),
+      );
     }
   });
 
@@ -168,6 +176,7 @@ export async function syncVenueScreenings(
     runStartedAt,
     now,
     statePatch,
+    acceptShrink,
   }: {
     venueId: number;
     venueSourceId: number;
@@ -185,8 +194,21 @@ export async function syncVenueScreenings(
       tag: string,
       at: Date,
     ) => VenueStatePatch;
+    /**
+     * A reviewed `--accept-shrink` override for this venue (ADR 0003,
+     * decision 14): the 50% guard is treated as passed. Every other
+     * completeness rule still applies. With `expectDeletions`, any other
+     * number of deletions rolls the whole venue back.
+     */
+    acceptShrink?: { expectDeletions: number | null };
   },
-): Promise<{ outcome: VenueOutcome; upserted: number; deleted: number }> {
+): Promise<{
+  outcome: VenueOutcome;
+  upserted: number;
+  deleted: number;
+  /** Future screenings stored in the incoming range before the sync. */
+  stored: number;
+}> {
   return db.transaction(async (tx) => {
     const latest = incoming.reduce<Date | null>(
       (max, s) => (max === null || s.startsAt > max ? s.startsAt : max),
@@ -203,8 +225,11 @@ export async function syncVenueScreenings(
       .select({ stored: sql<number>`count(*)::int` })
       .from(screenings)
       .where(range);
-    const deletionGuardPassed =
+    const guardPassed =
       incoming.length > 0 && incoming.length >= stored * DELETION_GUARD_RATIO;
+    // The override never accepts an empty file.
+    const deletionGuardPassed =
+      guardPassed || (acceptShrink !== undefined && incoming.length > 0);
 
     for (const batch of chunks(incoming)) {
       await tx
@@ -292,13 +317,22 @@ export async function syncVenueScreenings(
         .returning({ id: screenings.id });
       deleted = removed.length;
     }
+    if (
+      acceptShrink?.expectDeletions !== undefined &&
+      acceptShrink.expectDeletions !== null &&
+      deleted !== acceptShrink.expectDeletions
+    ) {
+      throw new Error(
+        `--accept-shrink: expected ${acceptShrink.expectDeletions} deletions but this run would delete ${deleted}; nothing was changed. Review again with --dry-run.`,
+      );
+    }
 
     await writeVenueState(
       tx,
       venueSourceId,
       statePatch(outcome, releaseTag, now),
     );
-    return { outcome, upserted: incoming.length, deleted };
+    return { outcome, upserted: incoming.length, deleted, stored };
   });
 }
 
