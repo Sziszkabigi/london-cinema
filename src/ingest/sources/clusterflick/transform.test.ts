@@ -433,42 +433,144 @@ describe("film references", () => {
     });
   });
 
-  test("unmatched films use the normalised title", () => {
+  test("unmatched films use the normalised title (no runtime)", () => {
     const [s] = run([
-      show({ title: "Secret  Screening!", themoviedb: undefined }),
+      show({ title: "The Lost  Film!", themoviedb: undefined }),
     ]).screenings;
     expect(s.film).toMatchObject({
-      identityKey: "title:secret screening",
+      identityKey: "title:the lost film",
       tmdbId: null,
-      title: "Secret Screening!",
+      title: "The Lost Film!",
     });
   });
 
-  test("unmatched films: same title, different runtimes are different films", () => {
+  test("generic titles are keyed by the venue's event: never merged", () => {
+    const screenings = run([
+      show({
+        showingId: `${VENUE}-m1`,
+        title: "Mystery Movie",
+        themoviedb: undefined,
+      }),
+      show({
+        showingId: `${VENUE}-m2`,
+        title: "Mystery Movie",
+        themoviedb: undefined,
+        performances: [perf({ time: T + 86_400_000 })],
+      }),
+    ]).screenings;
+    expect(screenings.map((s) => s.film.identityKey).sort()).toEqual([
+      `event:clusterflick/${VENUE}/${VENUE}-m1`,
+      `event:clusterflick/${VENUE}/${VENUE}-m2`,
+    ]);
+  });
+
+  test("each screening keeps its venue's own runtime; identity ignores it", () => {
     const overview = (duration: number) => ({
       categories: [],
       directors: [],
       actors: [],
       duration,
     });
-    const screenings = run([
+    const a = run([
       show({
         themoviedb: undefined,
         title: "Bear Hunt",
         overview: overview(3_180_000),
       }),
+    ]).screenings[0];
+    const b = run([
       show({
-        showingId: `${VENUE}-2`,
         themoviedb: undefined,
         title: "Bear Hunt",
         overview: overview(3_600_000),
-        performances: [perf({ time: T + 86_400_000 })],
       }),
-    ]).screenings;
-    expect(screenings.map((s) => s.film.identityKey).sort()).toEqual([
-      "title:bear hunt/53m",
-      "title:bear hunt/60m",
-    ]);
+    ]).screenings[0];
+    expect(a.film.identityKey).toBe(b.film.identityKey);
+    expect([a.runtimeMinutes, b.runtimeMinutes]).toEqual([53, 60]);
+  });
+
+  describe("shorts packages", () => {
+    const shorts = (title: string, ids: number[], overrides: Raw = {}) =>
+      show({
+        category: "shorts",
+        title,
+        themoviedb: undefined,
+        themoviedbs: ids.map((id) => ({ id })),
+        ...overrides,
+      });
+
+    test("two or more matched films: keyed by the films, whatever the title", () => {
+      const full = run([
+        shorts(
+          "We're Going on a Bear Hunt + The Tiger Who Came to Tea",
+          [644120, 431591],
+        ),
+      ]).screenings[0];
+      const cut = run([
+        shorts(
+          "We're Going on a Bear Hunt+Tiger Who Came to...",
+          [431591, 644120],
+        ),
+      ]).screenings[0];
+      expect(full.film.identityKey).toBe("package:431591+644120");
+      expect(cut.film.identityKey).toBe(full.film.identityKey);
+      expect(full.film).toMatchObject({
+        tmdbId: null,
+        componentTmdbIds: [431591, 644120],
+      });
+    });
+
+    test("only one matched film is too thin: falls back to the title", () => {
+      const [s] = run([
+        shorts("The Snowman & The Snowman and the Snowdog", [185025]),
+      ]).screenings;
+      expect(s.film.identityKey).toBe(
+        "title:the snowman and the snowman and the snowdog",
+      );
+      expect(s.film.componentTmdbIds).toEqual([185025]);
+    });
+
+    test("different matched films: different packages", () => {
+      const a = run([shorts("Hamaguchi Shorts I", [487826, 524501])])
+        .screenings[0];
+      const b = run([shorts("Hamaguchi Shorts II", [404771, 381920])])
+        .screenings[0];
+      expect(a.film.identityKey).not.toBe(b.film.identityKey);
+    });
+
+    test("a generic-titled package with too few ids is keyed by its event", () => {
+      const [s] = run([shorts("Surprise Shorts", [1])]).screenings;
+      expect(s.film.identityKey).toMatch(/^event:/);
+    });
+  });
+
+  test("a showing's identity doesn't depend on the other showings in the file", () => {
+    const target = show({
+      showingId: `${VENUE}-t`,
+      title: "The Four",
+      themoviedb: undefined,
+    });
+    const others = [
+      show({
+        showingId: `${VENUE}-o1`,
+        title: "The Four",
+        themoviedb: undefined,
+        performances: [perf({ time: T + 3_600_000 })],
+      }),
+      show({
+        showingId: `${VENUE}-o2`,
+        title: "Mystery Movie",
+        themoviedb: undefined,
+        performances: [perf({ time: T + 7_200_000 })],
+      }),
+    ];
+    const alone = run([target]).screenings.find((s) =>
+      s.sourceRef.includes("-t/"),
+    );
+    const withOthers = run([...others, target]).screenings.find((s) =>
+      s.sourceRef.includes("-t/"),
+    );
+    expect(withOthers?.film).toEqual(alone?.film);
   });
 
   test("a movie with several TMDB matches but no single one is unmatched", () => {

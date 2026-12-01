@@ -485,7 +485,7 @@ describe("film identity across releases", () => {
       .select()
       .from(films)
       .where(eq(films.title, "The Lost Film"));
-    expect(before.identityKey).toBe("title:the lost film/117m");
+    expect(before.identityKey).toBe("title:the lost film");
 
     await ingest({
       tag: "r2",
@@ -509,6 +509,127 @@ describe("film identity across releases", () => {
       identityKey: "tmdb:999",
       tmdbId: 999,
     });
+  });
+
+  test("a shorts package merges across venues, partial imports and orders; runtimes kept per screening", async () => {
+    const bearHunt = (venue: string, title: string, minutes: number) => [
+      showing(`${venue}.example`, "bh", [at(24)], {
+        category: "shorts",
+        title,
+        themoviedb: undefined,
+        themoviedbs: [{ id: 644120 }, { id: 431591 }],
+        overview: {
+          categories: [],
+          directors: [],
+          actors: [],
+          duration: minutes * 60_000,
+          classification: "U",
+        },
+      }),
+    ];
+    const files = {
+      ...allFiles(),
+      "alpha.example": bearHunt(
+        "alpha",
+        "We're Going on a Bear Hunt + The Tiger Who Came To Tea",
+        53,
+      ),
+      "bravo.example": bearHunt(
+        "bravo",
+        "We're Going on a Bear Hunt+Tiger Who Came to...",
+        59,
+      ),
+      "charlie.example": bearHunt(
+        "charlie",
+        "We're Going on a Bear Hunt + The Tiger Who Came to Tea",
+        60,
+      ),
+    };
+    // A partial import first (one venue), then everything, in reverse order.
+    await ingest(
+      { tag: "r1", files },
+      { mode: "targeted", targetSlug: "test-bravo" },
+    );
+    await ingest({ tag: "r1", files }, { venues: [...VENUES].reverse() });
+
+    const packages = await db()
+      .select()
+      .from(films)
+      .where(eq(films.identityKey, "package:431591+644120"));
+    expect(packages).toHaveLength(1);
+    expect(packages[0].componentTmdbIds).toEqual([431591, 644120]);
+    // First created from the cut-short title, then the complete one wins.
+    expect(packages[0].title).not.toMatch(/\.\.\.$/);
+    const runtimes = await db()
+      .select({ minutes: screenings.runtimeMinutes })
+      .from(screenings)
+      .where(eq(screenings.filmId, packages[0].id));
+    expect(runtimes.map((r) => r.minutes).sort()).toEqual([53, 59, 60]);
+  });
+
+  test("generic titles never merge across venues", async () => {
+    const secret = (venue: string) => [
+      showing(`${venue}.example`, "sx", [at(30)], {
+        title: "Secret Screening",
+        themoviedb: undefined,
+      }),
+    ];
+    await ingest({
+      tag: "r1",
+      files: {
+        ...allFiles(),
+        "alpha.example": secret("alpha"),
+        "bravo.example": secret("bravo"),
+      },
+    });
+    const rows = await db()
+      .select({ key: films.identityKey, slug: films.slug })
+      .from(films)
+      .where(eq(films.title, "Secret Screening"))
+      .orderBy(asc(films.slug));
+    expect(rows).toEqual([
+      {
+        key: "event:clusterflick/alpha.example/alpha.example-sx",
+        slug: "secret-screening",
+      },
+      {
+        key: "event:clusterflick/bravo.example/bravo.example-sx",
+        slug: "secret-screening-2",
+      },
+    ]);
+  });
+
+  test("conflicting evidence under one title is reported for review", async () => {
+    const play = (venue: string, minutes: number) => [
+      showing(`${venue}.example`, "nt", [at(30)], {
+        title: "National Theatre Live: Hay Fever",
+        themoviedb: undefined,
+        overview: {
+          categories: [],
+          directors: [],
+          actors: [],
+          duration: minutes * 60_000,
+        },
+      }),
+    ];
+    const { result } = await ingest({
+      tag: "r1",
+      files: {
+        ...allFiles(),
+        "alpha.example": play("alpha", 126),
+        "bravo.example": play("bravo", 160),
+      },
+    });
+    if (result.kind !== "finished") throw new Error("expected a finished run");
+    expect(result.stats.warnings).toContain(
+      "title:national theatre live hay fever: runtimes differ (126–160 min); check it's one film",
+    );
+    expect(
+      await db()
+        .select()
+        .from(films)
+        .where(eq(films.title, "National Theatre Live: Hay Fever")),
+    ).toHaveLength(1);
   });
 
   test("double bills stay standalone programmes", async () => {

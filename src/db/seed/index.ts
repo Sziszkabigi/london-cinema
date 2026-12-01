@@ -59,9 +59,7 @@ async function main() {
     for (const { slug, ...film } of SEED_FILMS) {
       // Same identity keys as ingestion (src/domain/film-keys.ts).
       const identityKey =
-        film.tmdbId !== null
-          ? tmdbKey(film.tmdbId)
-          : titleKey(film.title, film.runtimeMinutes);
+        film.tmdbId !== null ? tmdbKey(film.tmdbId) : titleKey(film.title);
       const details = { ...film, identityKey, kind: "film" as const };
       const [row] = await tx
         .insert(films)

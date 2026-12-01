@@ -189,9 +189,9 @@ export const films = pgTable(
     slug: text().notNull(),
     /**
      * Identity (ADR 0003, decision 6; src/domain/film-keys.ts):
-     * "tmdb:<id>", "title:<normalised title>[/<runtime>m]", or for programmes
-     * "programme:<source>/<venue>/<showing id>". Unique, so ingestion
-     * finds the same row on every run.
+     * "tmdb:<id>", "package:<ids>", "programme:<source>/<venue>/<showing>",
+     * "event:<source>/<venue>/<showing>" or "title:<normalised title>".
+     * Unique, so ingestion finds the same row on every run.
      */
     identityKey: text().notNull(),
     kind: filmKind().notNull().default("film"),
@@ -244,6 +244,13 @@ export const screenings = pgTable(
       .notNull()
       .references(() => films.id, { onDelete: "restrict" }),
     startsAt: timestamptz().notNull(),
+    /**
+     * The runtime this venue reports for this screening, in minutes. Venues
+     * report the same film differently (adverts, intros, rounding), so it's
+     * kept per screening for end times later (ADR 0003, decision 6). The
+     * film's own runtime is the most common value across venues.
+     */
+    runtimeMinutes: smallint(),
     /**
      * Screen name as the venue gives it ("7", "Screen 2"). Optional and
      * internal: never shown in the public UI, and never part of a

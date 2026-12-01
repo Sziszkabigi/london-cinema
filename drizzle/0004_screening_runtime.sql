@@ -1,0 +1,1 @@
+ALTER TABLE "screenings" ADD COLUMN "runtime_minutes" smallint;

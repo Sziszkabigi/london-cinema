@@ -5,7 +5,8 @@
  * - Every film or programme has one `identity_key` (see src/domain/film-keys.ts).
  * - Slugs are assigned once and never changed, so URLs stay stable.
  * - **Continuity (adoption):** an unmatched film's identity can change: it
- *   gains a TMDB match, or a venue corrects its title or runtime. When the
+ *   gains a TMDB match, a package gains another matched film, or a venue
+ *   corrects its title. When the
  *   old identity has disappeared and its screenings (same `source_ref`s)
  *   arrive under a new one, the existing row is re-keyed and keeps its slug,
  *   so its URL survives. Evidence is the shared screenings, never the title,
@@ -14,7 +15,7 @@
  * - Display details (title, runtime, certificate) are the most common value
  *   across all incoming showings, so one venue's typo doesn't win.
  */
-import type { FilmKind } from "@/domain/film-keys";
+import { type FilmKind, normaliseTitle } from "@/domain/film-keys";
 import { slugify } from "@/domain/slug";
 import type { FilmRef } from "./sources/clusterflick/transform";
 
@@ -241,6 +242,58 @@ function assignAdoptions({
   return assigned;
 }
 
+/** Runtimes further apart than this under one identity are worth a look. */
+export const RUNTIME_CONFLICT_MINUTES = 20;
+
+/**
+ * Review signals, never automatic splits (ADR 0003, decision 6): identities
+ * matched by title or by a package's films whose evidence disagrees. They're
+ * reported in the run's warnings so a person can decide (manual overrides,
+ * ADR 0002). Sorted, so the output is deterministic.
+ */
+export function identityWarnings(
+  candidates: readonly FilmCandidate[],
+): string[] {
+  const warnings: string[] = [];
+  for (const c of ordered(candidates)) {
+    if (
+      !c.identityKey.startsWith("title:") &&
+      !c.identityKey.startsWith("package:")
+    ) {
+      continue;
+    }
+    const runtimes = c.runtimes.filter((r): r is number => r !== null);
+    if (runtimes.length > 1) {
+      const min = Math.min(...runtimes);
+      const max = Math.max(...runtimes);
+      if (max - min > RUNTIME_CONFLICT_MINUTES) {
+        warnings.push(
+          `${c.identityKey}: runtimes differ (${min}–${max} min); check it's one film`,
+        );
+      }
+    }
+    const certificates = [
+      ...new Set(c.certificates.filter((x): x is string => x !== null)),
+    ].sort();
+    if (certificates.length > 1) {
+      warnings.push(
+        `${c.identityKey}: certificates differ (${certificates.join(", ")}); check it's one film`,
+      );
+    }
+    if (c.identityKey.startsWith("package:")) {
+      const firstWords = new Set(
+        c.titles.map((t) => normaliseTitle(t).split(" ")[0] ?? ""),
+      );
+      if (firstWords.size > 1) {
+        warnings.push(
+          `${c.identityKey}: titles look unrelated (${[...firstWords].sort().join(", ")}…); check it's one package`,
+        );
+      }
+    }
+  }
+  return warnings;
+}
+
 /** Most common value; ties go to the shortest, then alphabetical. */
 function mostCommon<T extends string | number>(values: (T | null)[]): T | null {
   const counts = new Map<T, number>();
@@ -255,9 +308,16 @@ function mostCommon<T extends string | number>(values: (T | null)[]): T | null {
   return best ? best[0] : null;
 }
 
+/** "…Tiger Who Came to..." : a venue cut the title short. */
+const looksTruncated = (title: string) => /(\.\.\.|…)\s*$/.test(title);
+
 function chooseDetails(candidate: FilmCandidate): FilmDetails {
+  // Truncated titles only count if no venue gives a complete one.
+  const complete = candidate.titles.filter((t) => !looksTruncated(t));
   return {
-    title: mostCommon(candidate.titles) ?? candidate.identityKey,
+    title:
+      mostCommon(complete.length > 0 ? complete : candidate.titles) ??
+      candidate.identityKey,
     runtimeMinutes: mostCommon(candidate.runtimes),
     certificate: mostCommon(candidate.certificates),
   };

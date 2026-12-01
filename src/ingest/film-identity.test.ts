@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { titleKey } from "@/domain/film-keys";
+import { packageKey, titleKey } from "@/domain/film-keys";
 import {
   collectFilmCandidates,
   type ExistingFilm,
+  identityWarnings,
   type FilmCandidate,
   planFilms,
   uniqueSlug,
@@ -21,7 +22,7 @@ const film = (overrides: Partial<FilmRef> = {}): FilmRef => ({
 });
 const unmatched = (title: string, runtime: number | null = null): FilmRef =>
   film({
-    identityKey: titleKey(title, runtime),
+    identityKey: titleKey(title),
     tmdbId: null,
     title,
     runtimeMinutes: runtime,
@@ -125,28 +126,105 @@ describe("new films", () => {
   });
 });
 
-describe("unmatched films with the same title", () => {
-  test("same title and runtime at several venues: one film", () => {
+/** A shorts package identified by its matched component films. */
+const shortsPackage = (title: string, ids: number[], runtime: number | null) =>
+  film({
+    identityKey: packageKey(ids)!,
+    tmdbId: null,
+    componentTmdbIds: ids,
+    title,
+    runtimeMinutes: runtime,
+    certificate: "U",
+  });
+
+describe("evidence tiers (one film per identity, whatever each venue reports)", () => {
+  test("unmatched: same title at several venues is one film, runtimes aside", () => {
     const result = plan(
       candidates(
         ["odeon-a/x/1/standard", unmatched("The Four", 135)],
-        ["odeon-b/x/1/standard", unmatched("THE FOUR", 135)],
+        ["odeon-b/x/1/standard", unmatched("THE FOUR", 130)],
       ),
     );
     expect(result.create).toHaveLength(1);
   });
 
-  test("a different runtime is evidence of a different film: kept apart", () => {
+  test("a shorts package: one film across chains, titles cut short, runtimes differing", () => {
     const result = plan(
       candidates(
-        ["ph/1/1/standard", unmatched("Bear Hunt", 53)],
-        ["vue/2/1/standard", unmatched("Bear Hunt", 60)],
+        [
+          "picturehouse-a/1/1/standard",
+          shortsPackage(
+            "We're Going on a Bear Hunt + The Tiger Who Came To Tea",
+            [431591, 644120],
+            53,
+          ),
+        ],
+        [
+          "vue-b/2/1/standard",
+          shortsPackage(
+            "We're Going on a Bear Hunt + The Tiger Who Came to Tea",
+            [644120, 431591],
+            60,
+          ),
+        ],
+        [
+          "odeon-c/3/1/standard",
+          shortsPackage(
+            "We're Going on a Bear Hunt+Tiger Who Came to...",
+            [431591, 644120],
+            59,
+          ),
+        ],
       ),
     );
-    expect(result.create.map((c) => c.slug)).toEqual([
-      "bear-hunt",
-      "bear-hunt-2",
+    expect(result.create).toHaveLength(1);
+    expect(result.create[0]).toMatchObject({
+      identityKey: "package:431591+644120",
+      title: "We're Going on a Bear Hunt + The Tiger Who Came To Tea",
+      runtimeMinutes: 53, // most common across the run's screenings
+    });
+  });
+});
+
+describe("review warnings (never automatic splits)", () => {
+  test("runtimes far apart, or different certificates, under one identity", () => {
+    const warnings = identityWarnings(
+      candidates(
+        ["a/1/1/standard", unmatched("Hay Fever", 126)],
+        ["b/1/1/standard", unmatched("Hay Fever", 160)],
+        ["c/1/1/standard", film({ ...unmatched("Rio"), certificate: "U" })],
+        ["d/1/1/standard", film({ ...unmatched("Rio"), certificate: "15" })],
+      ),
+    );
+    expect(warnings).toEqual([
+      "title:hay fever: runtimes differ (126–160 min); check it's one film",
+      "title:rio: certificates differ (15, U); check it's one film",
     ]);
+  });
+
+  test("a package whose titles look unrelated", () => {
+    const warnings = identityWarnings(
+      candidates(
+        ["a/1/1/standard", shortsPackage("Hamaguchi Shorts", [1, 2], 90)],
+        ["b/1/1/standard", shortsPackage("Festival Strand 3", [1, 2], 90)],
+      ),
+    );
+    expect(warnings).toEqual([
+      "package:1+2: titles look unrelated (festival, hamaguchi…); check it's one package",
+    ]);
+  });
+
+  test("small differences, matched films and programmes raise nothing", () => {
+    expect(
+      identityWarnings(
+        candidates(
+          ["a/1/1/standard", shortsPackage("Bear Hunt + Tiger", [1, 2], 53)],
+          ["b/1/1/standard", shortsPackage("Bear Hunt+Tiger...", [1, 2], 60)],
+          ["c/1/1/standard", film({ runtimeMinutes: 100 })],
+          ["d/1/1/standard", film({ runtimeMinutes: 160 })],
+        ),
+      ),
+    ).toEqual([]);
   });
 });
 
@@ -211,7 +289,7 @@ describe("existing films", () => {
 describe("continuity: URLs survive identity changes", () => {
   const secret: ExistingFilm = {
     id: 20,
-    identityKey: titleKey("Alien", null),
+    identityKey: titleKey("Alien"),
     kind: "film",
     slug: "alien",
   };
@@ -239,22 +317,57 @@ describe("continuity: URLs survive identity changes", () => {
     expect(result.adopt[0]).not.toHaveProperty("slug");
   });
 
-  test("a venue corrects the runtime: same row, same URL", () => {
+  test("a venue corrects the title: same row, same URL", () => {
     const old: ExistingFilm = {
       id: 30,
-      identityKey: titleKey("The Snowman", 52),
+      identityKey: titleKey("The Snowmam"),
       kind: "film",
-      slug: "the-snowman",
+      slug: "the-snowmam",
     };
     const result = plan(
-      candidates(["odeon/x/1/standard", unmatched("The Snowman", 53)]),
+      candidates(["odeon/x/1/standard", unmatched("The Snowman")]),
       [old],
       [["odeon/x/1/standard", 30]],
     );
     expect(result.adopt.map((a) => [a.id, a.identityKey])).toEqual([
-      [30, titleKey("The Snowman", 53)],
+      [30, titleKey("The Snowman")],
     ]);
     expect(result.create).toEqual([]);
+  });
+
+  test("a package gains another matched film: same row, same URL", () => {
+    const old: ExistingFilm = {
+      id: 40,
+      identityKey: "package:1+2",
+      kind: "film",
+      slug: "shorts-night",
+    };
+    const result = plan(
+      candidates([
+        "v/p/1/standard",
+        shortsPackage("Shorts Night", [1, 2, 3], 90),
+      ]),
+      [old],
+      [["v/p/1/standard", 40]],
+    );
+    expect(result.adopt.map((a) => [a.id, a.identityKey])).toEqual([
+      [40, "package:1+2+3"],
+    ]);
+  });
+
+  test("a generic-title event that gains a TMDB match keeps its URL", () => {
+    const old: ExistingFilm = {
+      id: 50,
+      identityKey: "event:clusterflick/pcc/pcc-77",
+      kind: "film",
+      slug: "mystery-movie",
+    };
+    const result = plan(
+      candidates(["pcc/pcc-77/1/standard", film()]),
+      [old],
+      [["pcc/pcc-77/1/standard", 50]],
+    );
+    expect(result.adopt.map((a) => a.id)).toEqual([50]);
   });
 
   test("never by title alone: without shared screenings, nothing is adopted", () => {

@@ -21,9 +21,14 @@ grouped by the phase expected to address them.
   pages (e.g. "The Lord of the Rings Trilogy (Extended Editions)" on
   2026-12-01). A future UI step could group them for discovery without
   merging their identities (ADR 0003, decision 6).
-- **Unmatched films without a runtime** are matched by title alone, so
-  different films with the same generic title could share a page (ADR 0003,
+- **Unmatched films are matched by title** (except generic titles such as
+  "Secret Screening", which are never merged). Two different films with the
+  same non-generic title would share a page; runs warn when runtimes or
+  certificates disagree. A manual overrides list is future work (ADR 0003,
   decision 6).
+- **Shorts packages with an incomplete list of matched films** could merge
+  with a different package of the same matched shorts; runs warn when their
+  titles look unrelated.
 - **Old film URLs can stop working** when an unmatched film's screenings move
   to an existing TMDB film. Redirects are future work.
 

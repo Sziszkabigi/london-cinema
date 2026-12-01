@@ -1,19 +1,31 @@
 import { describe, expect, test } from "vitest";
-import { normaliseTitle, programmeKey, titleKey, tmdbKey } from "./film-keys";
+import {
+  eventKey,
+  isGenericTitle,
+  normaliseTitle,
+  packageKey,
+  programmeKey,
+  titleKey,
+  tmdbKey,
+} from "./film-keys";
 import { slugify } from "./slug";
 
 describe("film identity keys", () => {
-  test("tmdb and programme keys", () => {
+  test("tmdb, programme and event keys", () => {
     expect(tmdbKey(348)).toBe("tmdb:348");
-    expect(
-      programmeKey(
-        "clusterflick",
-        "princecharlescinema.com",
-        "princecharlescinema.com-1865247",
-      ),
-    ).toBe(
-      "programme:clusterflick/princecharlescinema.com/princecharlescinema.com-1865247",
+    expect(programmeKey("clusterflick", "pcc", "pcc-1")).toBe(
+      "programme:clusterflick/pcc/pcc-1",
     );
+    expect(eventKey("clusterflick", "pcc", "pcc-9")).toBe(
+      "event:clusterflick/pcc/pcc-9",
+    );
+  });
+
+  test("packages: sorted, de-duplicated ids; at least two", () => {
+    expect(packageKey([644120, 431591])).toBe("package:431591+644120");
+    expect(packageKey([431591, 644120, 431591])).toBe("package:431591+644120");
+    expect(packageKey([185025])).toBeNull(); // too thin to be evidence
+    expect(packageKey([])).toBeNull();
   });
 
   test("normalised titles ignore case, accents, punctuation and spacing", () => {
@@ -26,15 +38,38 @@ describe("film identity keys", () => {
     expect(normaliseTitle("Schindler's List")).toBe("schindlers list");
   });
 
-  test("a title of punctuation still gets a non-empty key", () => {
-    expect(titleKey("???", null)).toBe("title:???");
+  test("title keys have no runtime (cinemas report runtimes differently)", () => {
+    expect(titleKey("The Four")).toBe("title:the four");
+    expect(titleKey("THE FOUR!")).toBe(titleKey("The Four"));
+    expect(titleKey("???")).toBe("title:???");
+  });
+});
+
+describe("generic titles", () => {
+  test.each([
+    "Secret Screening",
+    "Mystery Movie",
+    "Mystery B-Movie",
+    "Mystery Movie Marathon",
+    "Surprise Film!",
+    "Unlimited Secret Screening",
+    "Sneak Preview",
+    "Film TBA",
+    "TBC",
+    "Members' Screening",
+    "Member Preview",
+  ])("%s is generic", (title) => {
+    expect(isGenericTitle(title)).toBe(true);
   });
 
-  test("unmatched films: same title and runtime match; a different runtime doesn't", () => {
-    expect(titleKey("The Four", 135)).toBe("title:the four/135m");
-    expect(titleKey("THE FOUR!", 135)).toBe(titleKey("The Four", 135));
-    expect(titleKey("Bear Hunt", 53)).not.toBe(titleKey("Bear Hunt", 60));
-    expect(titleKey("Secret Screening", null)).toBe("title:secret screening");
+  test.each([
+    "The Four",
+    "We're Going on a Bear Hunt + The Tiger Who Came to Tea",
+    "Flashback Films at Everyman Muswell Hill: Dementia Friendly Screenings",
+    "Hamaguchi Shorts I",
+    "Secretariat", // a word boundary, not a substring
+  ])("%s is not generic", (title) => {
+    expect(isGenericTitle(title)).toBe(false);
   });
 });
 

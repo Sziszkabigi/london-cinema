@@ -189,11 +189,17 @@ A screening's `source_ref` is:
 Every film or programme has one unique **`films.identity_key`**
 (`src/domain/film-keys.ts`), and a `films.kind` (`film` | `programme`):
 
-| Case                                              | `identity_key`                                   | Slug (assigned once, never changed)    |
-| ------------------------------------------------- | ------------------------------------------------ | -------------------------------------- |
-| Has a TMDB id                                     | `tmdb:<id>` (and `films.tmdb_id`)                | `<title>-<tmdbId>`, e.g. `alien-348`   |
-| No TMDB id                                        | `title:<normalised title>[/<runtime>m]`          | `<title>`, e.g. `secret-screening`     |
-| Programme (`multiple-movies`, e.g. a double bill) | `programme:clusterflick/<venue id>/<showing id>` | `<title>`, with `-2`, `-3`... if taken |
+Identity uses **the strongest evidence available**, computed from each
+showing's own data, never from other venues, so it can't depend on which
+venues a run includes or the order they arrive in:
+
+| Tier | Case                                                         | `identity_key`                                   | Slug (assigned once, never changed)  |
+| ---- | ------------------------------------------------------------ | ------------------------------------------------ | ------------------------------------ |
+| 1    | A single film matched to TMDB                                | `tmdb:<id>` (and `films.tmdb_id`)                | `<title>-<tmdbId>`, e.g. `alien-348` |
+| 2    | A shorts package with **at least 2** matched component films | `package:<sorted ids>`                           | `<title>`                            |
+| 3    | A programme (`multiple-movies`, e.g. a double bill)          | `programme:clusterflick/<venue id>/<showing id>` | `<title>`                            |
+| 4    | An unmatched film with a **generic title**                   | `event:clusterflick/<venue id>/<showing id>`     | `<title>`                            |
+| 5    | Any other unmatched film                                     | `title:<normalised title>`                       | `<title>`, e.g. `the-four`           |
 
 Taken slugs get `-2`, `-3`... in every case.
 
@@ -219,38 +225,76 @@ own stable identity (decided 2026-12-01, refined in Step 4c):
   entries. On 2026-12-01 this affected one programme: "The Lord of the Rings
   Trilogy (Extended Editions)" at three venues, which gets three pages.
 
-- The title is the most common title across venues (ties: the shortest);
-  runtime and certificate are chosen the same way.
+- Display details are the most common value across the run's screenings
+  (ties: the shortest). **Cut-short titles** ("…Came to...") only count if
+  no venue gives a complete one.
 
-**Unmatched films (no TMDB id): merged only without evidence of a
-difference** (Step 4c review):
+**Why runtime isn't part of identity** (revised in Step 4d, replacing an
+exact-runtime rule). For films matched to TMDB, i.e. known to be the same,
+shown at 2+ venues on 2026-12-01 (152 films):
 
-- The key is the normalised title **plus the runtime when known**. Live data
-  on 2026-12-01 showed both cases:
-  - same title and runtime, really one film: "The Snowman and The Snowman
-    and the Snowdog" at 7 ODEONs (52 min), "The Four" at 3 (135 min), so
-    they're one film each;
-  - same title, different runtime: "We're Going on a Bear Hunt / The Tiger
-    Who Came to Tea", 53 min at Picturehouse but 60 min at Vue, probably
-    different packages, so two films.
-- **Unavoidable ambiguity:**
-  - Without a runtime there's no evidence either way, so the title decides.
-    Two different films with the same title and no runtime (e.g. generic
-    "Secret Screening" events) would share one page. In practice such
-    titles usually name the venue or series, e.g. "Flashback Films at
-    Everyman Muswell Hill".
-  - A venue that reuses one title for different films with the same runtime
-    can't be told apart from the data.
-  - A wrong TMDB match by Clusterflick merges distinct films under one TMDB
-    id. We can't detect it; a manual overrides list (ADR 0002) is future
-    work.
+- only 58% report identical runtimes everywhere;
+- 87% are within 5 min and 91% within 10 min;
+- the rest differ by up to 66 min (Dune: Part Two runs 167–177 min by
+  chain, so some chains include ads and trailers).
+
+An exact match would duplicate many films, and a tolerance can't be a fixed
+key (53 ≈ 59 ≈ 66 but 53 ≉ 66). So runtime is evidence for **review**, not
+identity, and **each screening keeps its venue's own runtime**
+(`screenings.runtime_minutes`) for end times later.
+
+**Shorts packages (tier 2).** Clusterflick's `themoviedbs` appears only on
+packages and lists the films they contain. "We're Going on a Bear Hunt + The
+Tiger Who Came to Tea" is reported by 11 venues across Picturehouse, Vue and
+ODEON with three titles (one cut short) and runtimes of 53, 59 and 60 min,
+but always the same two films (431591, 644120). It is now one film.
+
+- **At least 2 ids are required:** a single matched id could equally belong
+  to a different package that shares one short, so with 0–1 ids the title
+  rules (tiers 4–5) apply.
+- **Remaining risk:** an incomplete list. A package of shorts A, B and C,
+  with C unmatched, gets the same key as a package of exactly A and B. The
+  run warns when a package's titles look unrelated (different first word).
+- Programmes (tier 3) don't use component ids for identity: "The Lord of
+  the Rings Trilogy: Extended Editions" and "…Theatrical Editions" have the
+  same ids [120, 121, 122] but are different programmes.
+
+**Generic titles (tier 4)** such as "Secret Screening", "Mystery Movie",
+"Surprise Film", "Sneak Preview", "Film TBA" or "Members' Screening" say
+nothing about which film is shown, so they are keyed by the venue's own
+event and **never merged**, not across venues and not between a venue's
+weekly events. The pattern list (`isGenericTitle`) is deliberately broad: a
+false positive, such as a real film called "Mystery Road", only costs a
+separate page per event, never a wrong merge.
+
+**Other unmatched films (tier 5)** match on the normalised title, across
+venues and chains: "The Four" at 3 ODEONs and "The Snowman…" at 7 (only one
+of its two shorts matched, so it isn't a package) are one film each.
+
+**Review warnings, never automatic splits.** A run reports an identity
+matched by title or package whose evidence disagrees: runtimes more than 20
+min apart, different certificates, or unrelated package titles. A person
+decides, using the manual overrides list (ADR 0002, future work). None were
+raised on 2026-12-01.
+
+**Unavoidable ambiguity:**
+
+- Two different unmatched films with the same non-generic title would share
+  a page, until a warning or a person catches it.
+- A generic title the pattern list misses would merge like any title.
+- A venue reusing one title for different films can't be detected from the
+  data.
+- A wrong TMDB match by Clusterflick merges distinct films under one TMDB
+  id. We can't detect it.
 
 **Continuity: URLs survive identity changes.** An unmatched film's identity
-can change: it gains a TMDB match, or a venue corrects its title or runtime.
+can change: it gains a TMDB match, a package gains another matched film, or
+a venue corrects its title.
 The existing row is then re-keyed and keeps its slug, so its URL keeps
 working, when **all** of these hold:
 
-1. it's an unmatched film (never a programme or a TMDB-matched film);
+1. it isn't a programme or a TMDB-matched film (a `title:`, `package:` or
+   `event:` identity);
 2. its old identity has disappeared: no venue in this run still reports
    it, and it has no stored screenings at venues this run didn't process;
 3. the new identity's screenings are currently stored against it, i.e. the

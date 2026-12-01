@@ -16,7 +16,10 @@
  */
 import { screeningVariant } from "@/domain/screening-variant";
 import {
+  eventKey,
   type FilmKind,
+  isGenericTitle,
+  packageKey,
   programmeKey,
   titleKey,
   tmdbKey,
@@ -64,6 +67,12 @@ export type IncomingScreening = {
   sourceRef: string;
   film: FilmRef;
   startsAt: Date;
+  /**
+   * The runtime this venue reports for this screening (e.g. 53 or 60 min for
+   * the same package). Kept per screening for end times later; the film's
+   * own runtime is the most common value across venues.
+   */
+  runtimeMinutes: number | null;
   /** Internal only: never shown, never part of identity. */
   screen: string | null;
   bookingUrl: string | null;
@@ -151,28 +160,35 @@ export function transformVenueFile({
 // Films and programmes
 // ---------------------------------------------------------------------------
 
+/**
+ * The strongest available evidence decides a showing's film identity
+ * (src/domain/film-keys.ts). Computed from this showing alone, so it never
+ * depends on other venues or on input order.
+ */
 function filmRef(venueSourceId: string, showing: ClusterflickShowing): FilmRef {
   const details = {
     title: cleanText(showing.title),
     runtimeMinutes: runtimeMinutes(showing.overview.duration),
     certificate: certificate(showing.overview.classification),
   };
+  const componentIds = uniqueSorted(
+    (showing.themoviedbs ?? []).map((t) => t.id),
+  );
+  const components = componentIds.length > 0 ? componentIds : null;
 
   // Double bills and similar: standalone programmes, keyed by the venue's
   // own event, never by one (or all) of the component films' TMDB ids.
   if (showing.category === "multiple-movies") {
-    const ids = uniqueSorted((showing.themoviedbs ?? []).map((t) => t.id));
     return {
       ...details,
       kind: "programme",
       identityKey: programmeKey(SOURCE, venueSourceId, showing.showingId),
       tmdbId: null,
-      componentTmdbIds: ids.length > 0 ? ids : null,
+      componentTmdbIds: components,
     };
   }
 
-  // A single film with one TMDB match. (Several matches without a single
-  // one is ambiguous: treat it as unmatched rather than guess.)
+  // A single film matched to TMDB.
   if (showing.themoviedb) {
     return {
       ...details,
@@ -182,12 +198,32 @@ function filmRef(venueSourceId: string, showing: ClusterflickShowing): FilmRef {
       componentTmdbIds: null,
     };
   }
+
+  // A shorts package with at least 2 matched films: the films are the
+  // evidence, so the same package merges across venues and chains even when
+  // titles are cut short or runtimes differ.
+  const pkg = showing.category === "shorts" ? packageKey(componentIds) : null;
+  if (pkg) {
+    return {
+      ...details,
+      kind: "film",
+      identityKey: pkg,
+      tmdbId: null,
+      componentTmdbIds: components,
+    };
+  }
+
+  // Unmatched. A generic title ("Secret Screening") says nothing about which
+  // film it is, so it's keyed by the venue's own event and never merged.
+  // Otherwise the normalised title decides.
   return {
     ...details,
     kind: "film",
-    identityKey: titleKey(details.title, details.runtimeMinutes),
+    identityKey: isGenericTitle(details.title)
+      ? eventKey(SOURCE, venueSourceId, showing.showingId)
+      : titleKey(details.title),
     tmdbId: null,
-    componentTmdbIds: null,
+    componentTmdbIds: components,
   };
 }
 
@@ -229,6 +265,7 @@ function toScreening(
     sourceRef: `${venueSourceId}/${showing.showingId}/${performance.time}/${variant}`,
     film,
     startsAt: new Date(performance.time),
+    runtimeMinutes: film.runtimeMinutes,
     screen: performance.screen ? cleanText(performance.screen) : null,
     bookingUrl: safeUrl(performance.bookingUrl),
     soldOut: performance.status.soldOut === true,

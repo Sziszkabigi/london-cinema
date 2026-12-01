@@ -18,7 +18,11 @@
 import { eq, gte, inArray, and } from "drizzle-orm";
 import type { VenueConfig } from "@/config/venue-config";
 import { ingestRuns, screenings, venueSources, venues } from "@/db/schema";
-import { collectFilmCandidates, planFilms } from "./film-identity";
+import {
+  collectFilmCandidates,
+  identityWarnings,
+  planFilms,
+} from "./film-identity";
 import { countSeedRows, type Db, withIngestLock } from "./guards";
 import {
   applyFilmPlan,
@@ -287,6 +291,7 @@ async function runLocked(options: IngestOptions): Promise<IngestResult> {
       candidates.map((c) => c.identityKey),
     );
     stats.films = candidates.length;
+    stats.warnings.push(...identityWarnings(candidates));
 
     // --- 7. Venues ----------------------------------------------------------------
     for (const d of downloaded) {
