@@ -2,10 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { Suspense } from "react";
 import { FilmMeta } from "@/components/films/film-meta";
 import { FilmPoster } from "@/components/films/film-poster";
-import { ListingsSkeleton } from "@/components/listings/listings-skeleton";
 import { VenueShowtimes } from "@/components/listings/venue-showtimes";
 import { Container } from "@/components/ui/container";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -74,18 +72,8 @@ export default async function FilmPage({ params }: PageProps<"/films/[slug]">) {
           )}
         </header>
 
-        {/* The film header above is sent immediately; screenings stream in. */}
-        <Suspense
-          fallback={
-            <ListingsSkeleton
-              cards={2}
-              label="Loading screenings…"
-              withVenues
-            />
-          }
-        >
-          <Screenings filmId={film.id} filmTitle={film.title} />
-        </Suspense>
+        {/* Rendered before the page is sent, so it works without JavaScript. */}
+        <Screenings filmId={film.id} filmTitle={film.title} />
       </article>
     </Container>
   );

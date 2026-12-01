@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
 import { DateSelector } from "@/components/listings/date-selector";
 import { FilmListingCard } from "@/components/listings/film-listing-card";
-import { ListingsSkeleton } from "@/components/listings/listings-skeleton";
 import { Container } from "@/components/ui/container";
 import { EmptyState } from "@/components/ui/empty-state";
 import { describeDay } from "@/domain/display";
@@ -99,14 +97,13 @@ export default async function CinemaPage({
         hrefForDate={(d) => cinemaHref(venue.slug, d, today)}
       />
 
-      <Suspense fallback={<ListingsSkeleton cards={2} withVenues={false} />}>
-        <VenueListings
-          venue={{ id: venue.id, slug: venue.slug, name: venue.name }}
-          date={date}
-          today={today}
-          now={now}
-        />
-      </Suspense>
+      {/* Rendered before the page is sent, so it works without JavaScript. */}
+      <VenueListings
+        venue={{ id: venue.id, slug: venue.slug, name: venue.name }}
+        date={date}
+        today={today}
+        now={now}
+      />
     </Container>
   );
 }

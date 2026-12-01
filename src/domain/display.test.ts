@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  badgeExpansion,
   dayOptions,
   describeDay,
   formatLondonTime,
@@ -127,5 +128,17 @@ describe("showtimeBadges", () => {
     expect(badges.map((b) => b.short)).toEqual(["IMAX", "SUB", "AD"]);
     expect(badges.map((b) => b.kind)).toEqual(["format", "access", "access"]);
     expect(badges[2].label).toBe("Audio described");
+  });
+});
+
+describe("badgeExpansion", () => {
+  test.each([
+    ["IMAX", "IMAX", ""],
+    ["Relaxed", "Relaxed screening", " screening"],
+    ["SUB", "Subtitled", " (Subtitled)"], // a prefix of letters, not a word
+    ["AD", "Audio described", " (Audio described)"],
+    ["Baby", "Parent and baby screening", " (Parent and baby screening)"],
+  ])("%s / %s → %j", (short, label, expected) => {
+    expect(badgeExpansion({ short, label })).toBe(expected);
   });
 });

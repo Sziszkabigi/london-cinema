@@ -17,10 +17,7 @@ export function tomorrowInLondon(): string {
  * annotations instead of failures, so new violations still fail. Remove an
  * entry once it's fixed.
  */
-export const KNOWN_A11Y_ISSUES: Record<string, string> = {
-  "label-content-name-mismatch":
-    "Showtime buttons show '13:00 IMAX' but are named 'Book 13:00, <film> at <cinema>, IMAX (opens in a new tab)': the visible text isn't a continuous part of the name (WCAG 2.5.3 Label in Name). Fix planned in Stage 10.",
-};
+export const KNOWN_A11Y_ISSUES: Record<string, string> = {};
 
 /**
  * Runs axe (WCAG 2.0–2.2 A and AA rules) and returns the serious and

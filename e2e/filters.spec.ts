@@ -53,13 +53,9 @@ test.describe("filters (with JavaScript)", () => {
 });
 
 /**
- * Known issue (found in Stage 1): without JavaScript, content inside
- * <Suspense> boundaries (filters and listings) is sent hidden and never
- * revealed, because React reveals streamed content with an inline script.
- * Pages show skeletons only. On mobile, the filter panel also needs
- * JavaScript to open. Planned fix: before Stage 4 (see the plan). These
- * tests are expected to fail until then; `test.fail` reports it when they
- * start passing, so the marker can be removed.
+ * Without JavaScript (fixed in Stage 1b): pages are rendered completely
+ * before they're sent (no <Suspense> streaming), and on mobile the filter
+ * panel is shown open, with an "Apply filters" button.
  */
 test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
@@ -75,35 +71,73 @@ test.describe("without JavaScript", () => {
   });
 
   for (const path of [
-    "/",
+    `/?date=${tomorrow}`,
     "/films",
     "/cinemas",
     "/films/dune-part-two-2024",
-    "/cinemas/vue-islington",
+    `/cinemas/vue-islington?date=${tomorrow}`,
   ]) {
-    test(`content is visible on ${path} (known issue)`, async ({ page }) => {
-      test.fail(true, "Suspense-streamed content needs JavaScript to appear");
+    test(`content is visible on ${path}`, async ({ page }) => {
       await page.goto(path);
-      await expect(page.locator("main h2, main h3").first()).toBeVisible({
-        timeout: 3000,
-      });
+      await expect(page.locator("main h2").first()).toBeVisible();
+      await expect(page.locator("main h3").first()).toBeVisible();
     });
   }
 
-  test("the filter form works with its Apply button (known issue)", async ({
+  test("navigation and booking links are plain, working links", async ({
     page,
   }) => {
-    test.fail(true, "Filters are streamed inside <Suspense>");
     await page.goto(`/?date=${tomorrow}`);
-    await page.getByLabel("Area").selectOption("central", { timeout: 3000 });
-    await page.getByRole("button", { name: "Apply filters" }).click();
-    await expect(page).toHaveURL(/[?&]area=central/);
+    await page.getByRole("link", { name: "Dune: Part Two" }).first().click();
+    await expect(page).toHaveURL(/\/films\/dune-part-two-2024/);
+    const booking = page
+      .getByRole("link", { name: /\(opens in a new tab\)$/ })
+      .first();
+    await expect(booking).toHaveAttribute("href", /^https:\/\//);
+    await page
+      .getByRole("navigation", { name: "Main" })
+      .getByRole("link", { name: "Cinemas" })
+      .click();
+    await expect(
+      page.getByRole("link", { name: "Vue Islington" }),
+    ).toBeVisible();
   });
 
-  test("on mobile, filters can be reached (known issue)", async ({ page }) => {
-    test.fail(true, "The mobile filter panel only opens with JavaScript");
+  test("the filter form works with its Apply button", async ({ page }) => {
+    await page.goto(`/?date=${tomorrow}`);
+    await page.getByLabel("Area").selectOption("central");
+    await page
+      .getByLabel("Cinema", { exact: true })
+      .selectOption("vue-islington");
+    await page.getByRole("button", { name: "Apply filters" }).click();
+    await expect(page).toHaveURL(/[?&]area=central/);
+    await expect(page).toHaveURL(/[?&]cinema=vue-islington/);
+    await expect(
+      page.getByRole("link", { name: "Vue Islington" }).first(),
+    ).toBeVisible();
+  });
+
+  test("search works as a plain form", async ({ page }) => {
+    await page.goto(`/?date=${tomorrow}`);
+    await page
+      .getByRole("searchbox", { name: "Search films or cinemas" })
+      .fill("dune");
+    await page.getByRole("button", { name: "Search" }).click();
+    await expect(page).toHaveURL(/[?&]q=dune/);
+    await expect(
+      page.getByRole("heading", { level: 3, name: "Dune: Part Two" }),
+    ).toBeVisible();
+  });
+
+  test("on mobile, the filters are shown open (no toggle needed)", async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto(`/?date=${tomorrow}`);
-    await expect(page.getByLabel("Area")).toBeVisible({ timeout: 3000 });
+    await expect(page.getByRole("button", { name: /^Filters/ })).toBeHidden();
+    await expect(page.getByLabel("Area")).toBeVisible();
+    await page.getByLabel("Area").selectOption("central");
+    await page.getByRole("button", { name: "Apply filters" }).click();
+    await expect(page).toHaveURL(/[?&]area=central/);
   });
 });

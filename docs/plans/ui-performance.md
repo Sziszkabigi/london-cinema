@@ -111,6 +111,32 @@ Each stage is small, testable on its own, and ends with `pnpm check`,
      "Book 13:00, … IMAX (opens in a new tab)". Listed in
      `KNOWN_A11Y_ISSUES`; fix planned in Stage 10, or earlier with 1b.
 
+### Stage 1b: Works without JavaScript; WCAG 2.5.3 (Done 2026-12-01)
+
+- **Pages render completely before they're sent:** no `<Suspense>`
+  streaming around main content on What's on, Films, Cinemas, film and
+  cinema pages. The data queries still run in parallel. The unused skeleton
+  components were removed, and CLAUDE.md's loading-state rule was updated.
+  Real 404s and the error pages are unchanged.
+- **Mobile filter panel without JavaScript:** a one-line script in `<head>`
+  adds `js` to `<html>` before paint. Only then does CSS collapse the panel
+  behind the "Filters" toggle. Without JavaScript the toggle is hidden and
+  the panel, with its "Apply filters" button, is shown.
+- **WCAG 2.5.3 Label in Name:** booking links and date pills no longer use
+  `aria-label`. Their names come from their content, starting with exactly
+  what's visible, then visually hidden context, e.g. "13:00 IMAX, book Dune:
+  Part Two at Vue Islington (opens in a new tab)" and "Thu 3 Dec, Thursday
+  3 December". Badges keep their short text and add the meaning: "SUB
+  (Subtitled)" (`badgeExpansion`). The date pills had the same issue; it
+  was hidden behind the showtime one until that was fixed.
+- **Verification:**
+  - all 38 browser tests pass with no expected-failure markers and an empty
+    known-issues list;
+  - `pnpm measure`: every page the same or smaller (−1% to −13%, plus time
+    of day); JavaScript unchanged (182 KB);
+  - reachability 100% (33,354 of 33,354);
+  - the real-data database is unchanged.
+
 ### Stage 2: Filter model (pure domain, no visible change)
 
 - `WhatsOnFilters` gets `areas: RegionId[]`, `cinemas: string[]` and

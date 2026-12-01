@@ -45,7 +45,23 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en-GB" className={`${inter.variable} ${playfair.variable}`}>
+    // suppressHydrationWarning: the script below adds a class to <html>
+    // before React hydrates (this element only; children are still checked).
+    <html
+      lang="en-GB"
+      className={`${inter.variable} ${playfair.variable}`}
+      suppressHydrationWarning
+    >
+      <head>
+        {/* Progressive enhancement: marks the page as having JavaScript
+            before it's painted. Without JavaScript nothing is collapsed or
+            hidden (see "js" in globals.css). */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: "document.documentElement.classList.add('js')",
+          }}
+        />
+      </head>
       <body className="flex min-h-dvh flex-col">
         {/* First stop for keyboard users: jump past the header and navigation.
             Invisible until focused. */}

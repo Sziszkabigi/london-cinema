@@ -20,8 +20,10 @@ import { HiddenFilterInputs, toRaw } from "./hidden-filter-inputs";
  * - With JavaScript: each dropdown applies as soon as it changes (client-side
  *   navigation to the canonical URL, without scrolling to the top).
  * - Without JavaScript: a plain GET form with an "Apply" button.
- * - Mobile: the dropdowns sit behind a "Filters" toggle showing how many are
- *   active. From md up they're always visible in one row.
+ * - Mobile: with JavaScript, the dropdowns sit behind a "Filters" toggle
+ *   showing how many are active. Without JavaScript the toggle is hidden and
+ *   the dropdowns are always shown (see `data-collapsible` in globals.css).
+ *   From md up they're always visible in one row.
  */
 export function FilterBar({
   filters,
@@ -77,6 +79,7 @@ export function FilterBar({
       <div className="flex items-center justify-between gap-3 md:hidden">
         <button
           type="button"
+          data-requires-js
           aria-expanded={isOpen}
           aria-controls={panelId}
           onClick={() => setIsOpen((open) => !open)}
@@ -98,7 +101,9 @@ export function FilterBar({
 
       <div
         id={panelId}
-        className={`${isOpen ? "grid" : "hidden"} grid-cols-1 gap-3 sm:grid-cols-2 md:grid md:grid-cols-4`}
+        data-collapsible
+        data-open={isOpen ? "" : undefined}
+        className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-4"
       >
         <Select
           label="Cinema"

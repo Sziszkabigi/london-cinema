@@ -1,10 +1,12 @@
-import type { Badge as BadgeData } from "@/domain/display";
+import { badgeExpansion, type Badge as BadgeData } from "@/domain/display";
 
 /**
  * A small label such as "IMAX" or "SUB".
  *
- * Sighted users see the short text; screen readers hear the full label
- * ("Subtitled") instead, so abbreviations are never read out letter by letter.
+ * The visible short text is part of the accessible text, so a booking link's
+ * name contains exactly what's on screen (WCAG 2.5.3 Label in Name; voice
+ * control users can say "click 13:00 SUB"). Screen readers also hear the
+ * meaning: "SUB (Subtitled)", "Relaxed screening".
  * Formats use a subtle gold outline, accessibility badges a neutral one.
  */
 export function Badge({ badge }: { badge: BadgeData }) {
@@ -17,8 +19,10 @@ export function Badge({ badge }: { badge: BadgeData }) {
       title={badge.label}
       className={`inline-flex items-center rounded border px-1.5 py-px text-[10px] leading-4 font-semibold tracking-wider uppercase ${tone}`}
     >
-      <span aria-hidden>{badge.short}</span>
-      <span className="sr-only">{badge.label}</span>
+      {badge.short}
+      {badgeExpansion(badge) && (
+        <span className="sr-only">{badgeExpansion(badge)}</span>
+      )}
     </span>
   );
 }

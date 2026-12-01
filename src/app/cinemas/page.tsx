@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
-import { Suspense } from "react";
 import { VenueCard } from "@/components/cinemas/venue-card";
 import { Container } from "@/components/ui/container";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeading } from "@/components/ui/page-heading";
-import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { groupVenuesByRegion } from "@/domain/venues";
 import { listVenues } from "@/queries/cinemas";
 
@@ -15,7 +13,7 @@ export const metadata: Metadata = {
     "London's cinemas by area, from the big chains to the independents, with addresses and showtimes.",
 };
 
-/** All cinemas, grouped by region. The heading is sent first; the list streams in. */
+/** All cinemas, grouped by region, rendered completely (works without JavaScript). */
 export default async function CinemasPage() {
   // Render per request. This page reads nothing from the request, so without
   // this Next.js would prerender it, querying the database during `next build`
@@ -28,9 +26,7 @@ export default async function CinemasPage() {
         title="Cinemas"
         intro="Chains and independents across London."
       />
-      <Suspense fallback={<CinemasSkeleton />}>
-        <CinemasByRegion />
-      </Suspense>
+      <CinemasByRegion />
     </Container>
   );
 }
@@ -69,34 +65,5 @@ async function CinemasByRegion() {
         );
       })}
     </div>
-  );
-}
-
-/** Shaped like a region heading followed by venue cards. */
-function CinemasSkeleton() {
-  return (
-    <SkeletonRegion label="Loading cinemas…">
-      <div className="space-y-10">
-        {[3, 2].map((count, i) => (
-          <div key={i} className="space-y-4">
-            <div className="border-b border-line pb-3">
-              <Skeleton className="h-7 w-40" />
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {Array.from({ length: count }, (_, j) => (
-                <div
-                  key={j}
-                  className="space-y-2 rounded-lg border border-line bg-surface p-5"
-                >
-                  <Skeleton className="h-3 w-20" />
-                  <Skeleton className="h-6 w-3/4" />
-                  <Skeleton className="h-4 w-full" />
-                </div>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
-    </SkeletonRegion>
   );
 }

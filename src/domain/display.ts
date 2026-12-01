@@ -148,6 +148,24 @@ const ACCESS_BADGES = [
  * Badges for a showtime: formats first (IMAX, 35mm...), then accessibility.
  * Only flags reported as true are shown, never "not subtitled" (see ADR 0002).
  */
+/**
+ * What screen readers hear after a badge's visible short text, so the full
+ * text is the visible text followed by its meaning (WCAG 2.5.3):
+ * - "IMAX" → "" (the short text is the label);
+ * - "Relaxed" → " screening" (the label continues the visible word);
+ * - "SUB" → " (Subtitled)", "AD" → " (Audio described)" (abbreviations).
+ */
+export function badgeExpansion({
+  short,
+  label,
+}: Pick<Badge, "short" | "label">): string {
+  const s = short.toLowerCase();
+  const l = label.toLowerCase();
+  if (l === s) return "";
+  if (l.startsWith(`${s} `)) return label.slice(short.length);
+  return ` (${label})`;
+}
+
 export function showtimeBadges(showtime: Showtime): Badge[] {
   const formats: Badge[] = showtime.formats.map((id) => {
     const label = formatLabel(id);

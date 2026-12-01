@@ -16,13 +16,14 @@ Browser tests with Playwright and axe: `pnpm test:e2e`.
 
 Specs:
 
-- `pages.spec.ts`: each page renders; real 404s; booking links.
-- `filters.spec.ts`: filters with JavaScript and without (known no-JS
-  issues are marked `test.fail`, so they report when fixed).
+- `pages.spec.ts`: each page renders; real 404s; booking links; WCAG 2.5.3
+  (booking links' and date pills' names start with their visible text).
+- `filters.spec.ts`: filters with JavaScript and without (content,
+  navigation, booking links, the filter form, search, the mobile panel).
 - `keyboard-and-layout.spec.ts`: visible focus, navigation, no horizontal
   overflow at 320/375/768/1280 px.
-- `accessibility.spec.ts`: axe (WCAG 2.0–2.2 A/AA), with no serious or
-  critical violations except the documented `KNOWN_A11Y_ISSUES` in
-  `helpers.ts`.
+- `accessibility.spec.ts`: axe (WCAG 2.0–2.2 A/AA): no serious or critical
+  violations. `KNOWN_A11Y_ISSUES` in `helpers.ts` is empty; any entry must
+  name the issue and the stage that fixes it.
 
 Reports: `test-results/` and `playwright-report/` (git-ignored).

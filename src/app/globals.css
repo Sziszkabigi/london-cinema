@@ -40,3 +40,23 @@
     @apply bg-gold text-background;
   }
 }
+
+/*
+ * Progressive enhancement. A one-line script in <head> (src/app/layout.tsx)
+ * adds `js` to <html> before the page is painted, so these rules only apply
+ * when JavaScript runs. Without JavaScript, everything stays visible and
+ * usable. Unlayered, so they win over Tailwind utilities.
+ */
+
+/* Collapsible panels (e.g. the mobile filter panel) start closed on small
+   screens; `data-open` opens them. From md up they're always shown. */
+@media (width < 48rem) {
+  .js [data-collapsible]:not([data-open]) {
+    display: none;
+  }
+}
+
+/* Controls that only work with JavaScript (e.g. the toggle for the panel). */
+html:not(.js) [data-requires-js] {
+  display: none;
+}

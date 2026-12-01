@@ -85,11 +85,15 @@ See `README.md` and `docs/decisions/`. Key rules:
   - Otherwise Next.js prerenders it during `next build`, which needs a
     database at build time and freezes the data.
   - Caching is decided at deployment.
-- Loading states:
-  - Use `<Suspense>` around the data-heavy part of a page, with a skeleton
-    from `src/components/ui/skeleton.tsx`. Do NOT add `loading.tsx`: it
-    wraps every nested route, and once streaming starts the status is fixed
-    at 200, so `notFound()` would no longer return a real 404.
+- Loading states and JavaScript:
+  - Pages are rendered completely before they're sent: **no `<Suspense>`
+    streaming around main content and no `loading.tsx`.** Streamed content
+    arrives hidden and needs a script to appear, so without JavaScript the
+    page would show skeletons only (found by the browser tests in Stage 1b).
+    `loading.tsx` would also fix the status at 200, so `notFound()` would no
+    longer return a real 404.
+  - Everything must work without JavaScript (`pnpm test:e2e` checks it):
+    real links and GET forms; JavaScript only enhances.
   - In `[slug]` pages, look up the item and call `notFound()` before
     returning any JSX.
 - Errors: `src/app/error.tsx` (uses `retry()`) and `global-error.tsx`. Never

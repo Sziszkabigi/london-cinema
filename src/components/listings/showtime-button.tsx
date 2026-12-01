@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { Badge } from "@/components/ui/badge";
 import { formatLondonTime, showtimeBadges } from "@/domain/display";
 import type { Showtime } from "@/domain/listings";
@@ -10,7 +11,11 @@ import type { Showtime } from "@/domain/listings";
  * so extra badges make a button wider, never taller. A note that isn't shared
  * by the whole group sits as a small caption below the button.
  *
- * Bookable screenings link to the cinema's booking page in a new tab.
+ * Bookable screenings link to the cinema's booking page in a new tab. The
+ * link's accessible name is built from its content, starting with exactly
+ * what's visible (WCAG 2.5.3 Label in Name), then visually hidden context:
+ * "13:00 IMAX, book Dune: Part Two at Vue Islington (opens in a new tab)".
+ *
  * Sold-out screenings aren't links (there's nothing to book), and say
  * "Sold out" in words, not only with strikethrough.
  */
@@ -47,10 +52,17 @@ export function ShowtimeButton({
       >
         {time}
       </span>
+      {/* Spaces between the parts keep the accessible name readable ("13:00
+          IMAX 3D"); in this flex layout they don't render. */}{" "}
       {/* The reserved second line: badges, or the reason it can't be booked. */}
       <span className="flex h-4 items-center gap-1 whitespace-nowrap">
         {isBookable ? (
-          badges.map((badge) => <Badge key={badge.key} badge={badge} />)
+          badges.map((badge, i) => (
+            <Fragment key={badge.key}>
+              {i > 0 && " "}
+              <Badge badge={badge} />
+            </Fragment>
+          ))
         ) : (
           <span className="text-[10px] font-medium tracking-wider uppercase">
             {showtime.soldOut ? "Sold out" : "No booking link"}
@@ -65,10 +77,12 @@ export function ShowtimeButton({
       href={showtime.bookingUrl ?? undefined}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label={`Book ${context} (opens in a new tab)`}
       className={`${base} border-line bg-background text-foreground transition-colors hover:border-gold hover:text-gold`}
     >
       {body}
+      <span className="sr-only">
+        {`, book ${filmTitle} at ${venueName}${showtime.notes ? `, ${showtime.notes}` : ""} (opens in a new tab)`}
+      </span>
     </a>
   ) : (
     // Not a link, so the description is real (visually hidden) text rather

@@ -1,14 +1,11 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 import { DateSelector } from "@/components/listings/date-selector";
 import { FilmListingCard } from "@/components/listings/film-listing-card";
 import { FilterBar } from "@/components/listings/filter-bar";
-import { ListingsSkeleton } from "@/components/listings/listings-skeleton";
 import { SearchBar } from "@/components/listings/search-bar";
 import { WhatsOnEmptyState } from "@/components/listings/whats-on-empty-state";
 import { Container } from "@/components/ui/container";
 import { PageHeading } from "@/components/ui/page-heading";
-import { Skeleton } from "@/components/ui/skeleton";
 import { describeDay } from "@/domain/display";
 import { londonDateOf } from "@/domain/london-time";
 import {
@@ -38,9 +35,10 @@ export async function generateMetadata({
  * directly on the server, and sends finished HTML, with no JavaScript needed
  * for the listings themselves.
  *
- * The parts that need no database (heading, search, date selector) are sent
- * immediately. Filters and results stream in behind skeletons (<Suspense>).
- * Reading `searchParams` makes this page render on every request.
+ * The whole page is rendered before it's sent (no <Suspense> streaming), so
+ * the filters and listings work without JavaScript: streamed content would
+ * arrive hidden and need a script to appear. The two queries still run in
+ * parallel. Reading `searchParams` makes this page render on every request.
  */
 export default async function WhatsOnPage({ searchParams }: PageProps<"/">) {
   const now = new Date();
@@ -62,14 +60,10 @@ export default async function WhatsOnPage({ searchParams }: PageProps<"/">) {
           // Changing the date keeps the other filters.
           hrefForDate={(date) => whatsOnHref({ ...filters, date }, today)}
         />
-        <Suspense fallback={<FilterBarSkeleton />}>
-          <Filters filters={filters} today={today} now={now} />
-        </Suspense>
+        <Filters filters={filters} today={today} now={now} />
       </div>
 
-      <Suspense fallback={<ListingsSkeleton />}>
-        <Results filters={filters} today={today} now={now} />
-      </Suspense>
+      <Results filters={filters} today={today} now={now} />
     </Container>
   );
 }
@@ -85,23 +79,6 @@ async function Filters({
 }) {
   const options = await getWhatsOnFilterOptions(filters, now);
   return <FilterBar filters={filters} today={today} options={options} />;
-}
-
-/** Matches the filter bar's shape: a toggle on mobile, four dropdowns from md. */
-function FilterBarSkeleton() {
-  return (
-    <div aria-hidden>
-      <Skeleton className="h-10 w-28 md:hidden" />
-      <div className="hidden grid-cols-4 gap-3 md:grid">
-        {Array.from({ length: 4 }, (_, i) => (
-          <div key={i} className="space-y-1">
-            <Skeleton className="h-3 w-12" />
-            <Skeleton className="h-10 w-full" />
-          </div>
-        ))}
-      </div>
-    </div>
-  );
 }
 
 async function Results({
