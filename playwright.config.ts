@@ -1,10 +1,14 @@
 /**
- * Browser tests: `pnpm test:e2e` (ADR-free tooling; docs/plans/ui-performance.md,
- * Stage 1).
+ * Browser tests: `pnpm test:e2e` (docs/plans/ui-performance.md, Stage 1).
  *
  * - Runs a production build on port 3100 against an isolated, freshly seeded
- *   database (`<name>_e2e`, see e2e/global-setup.ts). Your app database and
- *   your `pnpm dev` server are never touched.
+ *   database (`<name>_e2e`). Your app database and your `pnpm dev` server are
+ *   never touched.
+ * - Order matters: Playwright starts `webServer` and waits for it to be
+ *   ready BEFORE any `globalSetup`, so the database is prepared as the first
+ *   step of the server's own command (e2e/prepare-database.ts). The server
+ *   can't start before its database exists, and a failed preparation stops
+ *   the run at once.
  * - Locally it uses your installed Google Chrome (no browser download); in CI
  *   it uses Playwright's Chromium (`playwright install chromium`).
  * - Tests use `localhost`, not 127.0.0.1 (see CLAUDE.md).
@@ -17,7 +21,6 @@ const isCI = Boolean(process.env.CI);
 
 export default defineConfig({
   testDir: "e2e",
-  globalSetup: "./e2e/global-setup.ts",
   fullyParallel: true,
   forbidOnly: isCI,
   retries: isCI ? 1 : 0,
@@ -30,12 +33,13 @@ export default defineConfig({
     channel: isCI ? undefined : "chrome",
   },
   webServer: {
-    command: `pnpm build && pnpm exec next start -p ${PORT}`,
+    command: `pnpm exec tsx e2e/prepare-database.ts && pnpm build && pnpm exec next start -p ${PORT}`,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: false,
     timeout: 240_000,
     env: { DATABASE_URL: e2eDatabaseUrl() },
-    stdout: "ignore",
+    // Shows the preparation's progress (and the server's output) in the log.
+    stdout: "pipe",
     stderr: "pipe",
   },
 });

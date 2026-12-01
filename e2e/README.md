@@ -3,7 +3,9 @@
 Browser tests with Playwright and axe: `pnpm test:e2e`.
 
 - **Isolated database:** `<app database>_e2e` (e.g. `london_cinema_e2e`) on
-  the local Docker server. `global-setup.ts` creates and migrates it,
+  the local Docker server. `prepare-database.ts` (the first step of the web
+  server's command, so it always runs before the server starts) creates and
+  migrates it,
   **refuses to reset it if it holds any real (ingested) data**, empties it,
   and fills it with the deterministic development seed. Your app database
   (with real cinema data) and your `pnpm dev` server are never touched.

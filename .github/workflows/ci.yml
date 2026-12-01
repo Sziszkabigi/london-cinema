@@ -90,7 +90,8 @@ jobs:
           --health-retries 10
     env:
       # The tests derive and use london_cinema_e2e from this, reset it and
-      # fill it with the deterministic seed (see e2e/global-setup.ts).
+      # fill it with the deterministic seed before the server starts
+      # (see e2e/prepare-database.ts and playwright.config.ts).
       DATABASE_URL: postgres://london_cinema:ci-only-password@localhost:5432/london_cinema
     steps:
       - uses: actions/checkout@v4

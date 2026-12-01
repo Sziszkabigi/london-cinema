@@ -1,5 +1,15 @@
 /**
- * Prepares the isolated browser-test database before every run:
+ * Prepares the isolated browser-test database before every run. It's the
+ * first step of the web server's command in playwright.config.ts
+ * (`tsx e2e/prepare-database.ts && build && start`), so the database is
+ * ready before the server exists.
+ *
+ * Why not Playwright's `globalSetup`: Playwright starts the web server and
+ * waits for it to respond (200–403) BEFORE running globalSetup. Pages render
+ * completely (Stage 1b), so without a database `/` returns 500, and the
+ * server never becomes "ready": CI timed out on a fresh database.
+ *
+ * Steps:
  *
  * 1. derives `<name>_e2e` and checks it's local and really an e2e database;
  * 2. creates it if needed and applies all migrations;
@@ -16,7 +26,7 @@ import postgres from "postgres";
 import { assertSafeTestDatabase } from "../src/db/test-database";
 import { e2eDatabaseUrl } from "./database";
 
-export default async function globalSetup() {
+async function prepareDatabase() {
   const url = e2eDatabaseUrl();
   const name = new URL(url).pathname.slice(1);
 
@@ -59,3 +69,9 @@ export default async function globalSetup() {
     stdio: "inherit",
   });
 }
+
+prepareDatabase().catch((error: unknown) => {
+  console.error("✗ Preparing the e2e database failed:");
+  console.error(error instanceof Error ? error.message : error);
+  process.exitCode = 1;
+});
