@@ -16,6 +16,10 @@ import { screenings, venueSources } from "@/db/schema";
  *
  * It hides; it never deletes.
  *
+ * Use it in WHERE clauses only: there Drizzle writes fully qualified column
+ * names. In a select list it writes bare names, and the correlated subquery
+ * would silently compare venue_sources with itself.
+ *
  * The cutoff is passed as an ISO string with an explicit cast: in a raw `sql`
  * template a Date isn't converted by a column type, and would be sent as
  * `Date.toString()` text, which PostgreSQL can't parse.

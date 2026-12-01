@@ -175,7 +175,11 @@ function incompleteReason(
   if (outcome.rejected > 0) {
     reasons.push(`${outcome.rejected} record(s) failed validation`);
   }
-  if (!outcome.deletionGuardPassed) reasons.push("deletion guard tripped");
+  // With nothing incoming the guard can't pass; saying so would add noise.
+  const empty = outcome.accepted === 0 && outcome.rejected === 0;
+  if (!outcome.deletionGuardPassed && !empty) {
+    reasons.push("deletion guard tripped");
+  }
   return `Incomplete: ${reasons.join("; ")}`;
 }
 

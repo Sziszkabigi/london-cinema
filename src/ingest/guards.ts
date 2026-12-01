@@ -1,12 +1,10 @@
 /**
  * Run-level guards (ADR 0003, decisions 7 and 10).
  */
-import { eq, ne, sql } from "drizzle-orm";
-import type { getDb } from "@/db/client";
-import { films, screenings, venueSources, venues } from "@/db/schema";
-import { SEED_SOURCE } from "@/domain/sources";
+import type { Db } from "@/db/types";
 
-export type Db = ReturnType<typeof getDb>;
+export type { Db, Executor } from "@/db/types";
+export { countIngestedRows, countSeedRows } from "@/db/provenance";
 
 /**
  * Any number works as long as it's fixed: PostgreSQL advisory locks are
@@ -39,39 +37,4 @@ export async function withIngestLock<T>(
   } finally {
     connection.release();
   }
-}
-
-/**
- * Seed and real data never mix (ADR 0003, decision 10): counts every row
- * that is positively identified as seed data. Ingest refuses to run unless
- * this is 0 (clear it with `pnpm db:seed:clear`, Step 4e).
- */
-export async function countSeedRows(db: Db): Promise<number> {
-  const count = sql<number>`count(*)::int`;
-  const [[s], [m], [v], [f]] = await Promise.all([
-    db
-      .select({ n: count })
-      .from(screenings)
-      .where(eq(screenings.source, SEED_SOURCE)),
-    db
-      .select({ n: count })
-      .from(venueSources)
-      .where(eq(venueSources.source, SEED_SOURCE)),
-    db.select({ n: count }).from(venues).where(eq(venues.origin, "seed")),
-    db.select({ n: count }).from(films).where(eq(films.origin, "seed")),
-  ]);
-  return s.n + m.n + v.n + f.n;
-}
-
-/** Rows that came from real ingestion (used by the seed's own guard, Step 4e). */
-export async function countIngestedRows(db: Db): Promise<number> {
-  const count = sql<number>`count(*)::int`;
-  const [[s], [v]] = await Promise.all([
-    db
-      .select({ n: count })
-      .from(screenings)
-      .where(ne(screenings.source, SEED_SOURCE)),
-    db.select({ n: count }).from(venues).where(eq(venues.origin, "ingest")),
-  ]);
-  return s.n + v.n;
 }

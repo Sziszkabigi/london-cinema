@@ -12,6 +12,9 @@
  *   re-running on another day moves the screenings along).
  * Rows from other sources (e.g. real ingested data) are never touched.
  *
+ * Refuses once real ingested data exists (seed and real data never mix;
+ * `pnpm db:seed:clear` removes seed data).
+ *
  * Everything runs in one transaction: if any step fails, nothing changes.
  */
 import { eq } from "drizzle-orm";
@@ -19,6 +22,7 @@ import { getServerEnv } from "@/config/env";
 import { titleKey, tmdbKey } from "@/domain/film-keys";
 import { londonDateOf } from "@/domain/london-time";
 import { closeDb, getDb } from "@/db/client";
+import { countIngestedRows } from "@/db/provenance";
 import { films, screenings, venueSources, venues } from "@/db/schema";
 import { buildSeedScreenings } from "./build";
 import { SEED_FILMS, SEED_PROGRAMME, SEED_SOURCE, SEED_VENUES } from "./data";
@@ -33,6 +37,14 @@ async function main() {
   const seedScreenings = buildSeedScreenings(today, SEED_PROGRAMME);
   console.log(`Seeding local database (today in London: ${today}) ...`);
   const now = new Date();
+
+  // Seed and real data never mix (ADR 0003, decision 10).
+  const ingested = await countIngestedRows(getDb());
+  if (ingested > 0) {
+    throw new Error(
+      `Refusing to seed: ${ingested} rows of real ingested data exist. Seed and real data never mix.`,
+    );
+  }
 
   const result = await getDb().transaction(async (tx) => {
     // 2. Venues: upsert by slug, and make sure each has its "seed" mapping.

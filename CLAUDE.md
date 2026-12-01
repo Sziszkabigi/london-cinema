@@ -44,7 +44,9 @@ pnpm db:check     # connect using the app's config and print server details
 pnpm db:generate  # write a SQL migration from changes in src/db/schema.ts (no DB access)
 pnpm db:migrate   # apply pending migrations; ask the user before running
 pnpm db:studio    # browse the database in a local web UI (server bound to 127.0.0.1:4983 on purpose)
-pnpm db:seed      # fake data into the LOCAL database only (refuses non-local hosts and NODE_ENV=production)
+pnpm db:seed      # fake data into the LOCAL database only (refuses non-local hosts, NODE_ENV=production, and once real data exists)
+pnpm db:seed:clear # show which seed rows would be deleted; --confirm deletes them (ask the user first)
+pnpm ingest       # import from Clusterflick; --dry-run [--simulate-seed-clear] rolls back; --force; --venue <slug> (ask before a real run)
 ```
 
 - The local database runs in Docker as Compose project `london-cinema`. The user

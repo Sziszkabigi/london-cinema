@@ -32,7 +32,14 @@ check for new data → retrieve → validate (Zod) → transform → enrich (TMD
   deletions only on a complete sync, sync state).
 - `run.ts`: `runIngest()`, one whole run (lock → seed check → release and
   index → plan → download 4 at a time → transform → films → venues →
-  status). The CLI arrives in Step 4e.
+  status). `runIngestUnlocked()` runs inside a caller's transaction.
+- `cli.ts`: `pnpm ingest [--dry-run [--simulate-seed-clear]] [--force |
+--venue <slug>]`. A dry run does everything inside one transaction
+  (optionally clearing seed data first), prints the result, checks
+  idempotency by running again (normal, then forced), and rolls back.
+- `report.ts`: the read-only summary printed after a run: venues by region,
+  films by identity type, screenings, incomplete and stale venues, possible
+  duplicates and remaining seed rows.
 - Tests: `*.test.ts` are pure (`pnpm test`); `run.db.test.ts` runs whole
   ingests against the test database with a fake client (`pnpm test:db`).
 

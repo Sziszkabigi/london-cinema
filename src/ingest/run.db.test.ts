@@ -11,7 +11,8 @@ import {
 } from "@/db/schema";
 import { resetDatabase } from "@/test/db";
 import { withIngestLock } from "./guards";
-import { type IngestOptions, runIngest } from "./run";
+import { type IngestOptions, runIngest, runIngestUnlocked } from "./run";
+import { clearSeedData } from "@/db/seed/clear";
 import { ClusterflickError } from "./sources/clusterflick/client";
 
 // --- fixtures --------------------------------------------------------------------
@@ -124,7 +125,10 @@ const allFiles = (n = 10): Record<string, unknown[]> =>
     VENUES.map((v) => [v.sources.clusterflick!, alienFile(v.slug.slice(5), n)]),
   );
 
-async function ingest(release: Release, options: Partial<IngestOptions> = {}) {
+async function ingest(
+  release: Release,
+  options: Partial<Omit<IngestOptions, "db">> = {},
+) {
   const { client, downloads } = fakeClient(release);
   const result = await runIngest({
     db: getDb(),
@@ -436,6 +440,35 @@ describe("modes", () => {
       { mode: "forced", status: "succeeded" },
       { mode: "targeted", status: "succeeded" },
     ]);
+  });
+});
+
+describe("dry runs", () => {
+  test("seed clear + import inside a rolled-back transaction leave nothing behind", async () => {
+    await db()
+      .insert(films)
+      .values({ slug: "s", title: "S", identityKey: "tmdb:1", origin: "seed" });
+    const { client } = fakeClient({ tag: "r1", files: allFiles() });
+    let seen = 0;
+    await db()
+      .transaction(async (tx) => {
+        await clearSeedData(tx, { apply: true });
+        const result = await runIngestUnlocked({
+          db: tx,
+          client,
+          venues: VENUES,
+          now: () => NOW,
+        });
+        expect(result).toMatchObject({ status: "succeeded" });
+        seen = (await tx.select().from(screenings)).length;
+        throw new Error("rollback");
+      })
+      .catch((e: Error) => expect(e.message).toBe("rollback"));
+    expect(seen).toBe(40); // the import did happen inside the transaction...
+    expect(await count(screenings)).toBe(0); // ...and was rolled back
+    expect(await count(venues)).toBe(0);
+    expect(await db().select().from(ingestRuns)).toEqual([]);
+    expect(await db().select().from(films)).toHaveLength(1); // the seed film is back
   });
 });
 

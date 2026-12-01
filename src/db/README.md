@@ -11,7 +11,12 @@ The database schema (Drizzle ORM) and the database client.
   - `data.ts`: the seed data.
   - `build.ts`: a pure function that expands it into screenings.
   - `safety.ts`: refuses any non-local database, and `NODE_ENV=production`.
-  - `index.ts`: writes everything in one transaction.
+  - `index.ts`: writes everything in one transaction. Refuses once real
+    ingested data exists.
+  - `clear.ts` / `clear-cli.ts`: `pnpm db:seed:clear` (dry run by default,
+    `--confirm` to delete). Deletes only positively identified seed rows,
+    keeps any that real data still refers to, and checks its own plan
+    inside one transaction.
   - Re-runnable: venues and films are upserted by slug, and `seed` screenings
     are replaced. Rows from other sources are never touched.
   - Seed venues and films get `origin: "seed"`. Seed screenings are exempt

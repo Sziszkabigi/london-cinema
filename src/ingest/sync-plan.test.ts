@@ -300,6 +300,20 @@ describe("venueStatePatch: three levels of sync", () => {
     expect(mayDeleteScreenings(outcome)).toBe(false);
   });
 
+  test("an empty file is reported as just that", () => {
+    const patch = venueStatePatch(
+      {
+        kind: "processed",
+        accepted: 0,
+        rejected: 0,
+        deletionGuardPassed: false,
+      },
+      TAG,
+      now,
+    );
+    expect(patch.lastError).toBe("Incomplete: empty file");
+  });
+
   test("complete: refreshes freshness, allows deletions, clears the error", () => {
     const patch = venueStatePatch(complete, TAG, now);
     expect(patch).toEqual({

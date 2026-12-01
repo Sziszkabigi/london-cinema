@@ -17,7 +17,7 @@ import {
 import { films, screenings, venueSources, venues } from "@/db/schema";
 import type { VenueConfig } from "@/config/venue-config";
 import type { FilmPlan } from "./film-identity";
-import type { Db } from "./guards";
+import type { Executor } from "@/db/types";
 import {
   isCompleteSync,
   type VenueOutcome,
@@ -25,9 +25,6 @@ import {
 } from "./sync-plan";
 import type { IndexVenue } from "./sources/clusterflick/schema";
 import type { IncomingScreening } from "./sources/clusterflick/transform";
-
-type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
-type Executor = Db | Tx;
 
 /** ADR 0002's safety guard: incoming must be ≥ 50% of what's stored. */
 export const DELETION_GUARD_RATIO = 0.5;
@@ -103,7 +100,7 @@ export async function upsertVenue(
  * identity key the run needs. Slugs are only ever written for new films.
  */
 export async function applyFilmPlan(
-  db: Db,
+  db: Executor,
   plan: FilmPlan,
   identityKeys: readonly string[],
 ): Promise<Map<string, number>> {
@@ -159,7 +156,7 @@ export async function applyFilmPlan(
  * range only if the sync is complete. Also records the venue's sync state.
  */
 export async function syncVenueScreenings(
-  db: Db,
+  db: Executor,
   {
     venueId,
     venueSourceId,

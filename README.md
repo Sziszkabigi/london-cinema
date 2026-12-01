@@ -110,24 +110,26 @@ database.
 
 ### Scripts
 
-| Command            | What it does                                                |
-| ------------------ | ----------------------------------------------------------- |
-| `pnpm dev`         | Start the development server                                |
-| `pnpm build`       | Production build                                            |
-| `pnpm lint`        | ESLint                                                      |
-| `pnpm typecheck`   | TypeScript type check                                       |
-| `pnpm test`        | Run tests once (`pnpm test:watch` to watch)                 |
-| `pnpm test:db`     | Database integration tests (on a separate `_test` database) |
-| `pnpm format`      | Format all files with Prettier                              |
-| `pnpm check`       | Lint, type check, format check and tests                    |
-| `pnpm db:up`       | Start the local database and wait until ready               |
-| `pnpm db:down`     | Stop the local database (data is kept)                      |
-| `pnpm db:logs`     | Follow the local database's logs                            |
-| `pnpm db:check`    | Check the app can connect to the database                   |
-| `pnpm db:generate` | Generate a SQL migration from schema changes                |
-| `pnpm db:migrate`  | Apply pending migrations                                    |
-| `pnpm db:studio`   | Browse the database in a local web UI                       |
-| `pnpm db:seed`     | Fill the local database with fake data (re-runnable)        |
+| Command              | What it does                                                            |
+| -------------------- | ----------------------------------------------------------------------- |
+| `pnpm dev`           | Start the development server                                            |
+| `pnpm build`         | Production build                                                        |
+| `pnpm lint`          | ESLint                                                                  |
+| `pnpm typecheck`     | TypeScript type check                                                   |
+| `pnpm test`          | Run tests once (`pnpm test:watch` to watch)                             |
+| `pnpm test:db`       | Database integration tests (on a separate `_test` database)             |
+| `pnpm format`        | Format all files with Prettier                                          |
+| `pnpm check`         | Lint, type check, format check and tests                                |
+| `pnpm db:up`         | Start the local database and wait until ready                           |
+| `pnpm db:down`       | Stop the local database (data is kept)                                  |
+| `pnpm db:logs`       | Follow the local database's logs                                        |
+| `pnpm db:check`      | Check the app can connect to the database                               |
+| `pnpm db:generate`   | Generate a SQL migration from schema changes                            |
+| `pnpm db:migrate`    | Apply pending migrations                                                |
+| `pnpm db:studio`     | Browse the database in a local web UI                                   |
+| `pnpm db:seed`       | Fill the local database with fake data (re-runnable)                    |
+| `pnpm db:seed:clear` | Show which seed rows would be deleted (`--confirm` deletes them)        |
+| `pnpm ingest`        | Import listings from Clusterflick (`--dry-run` previews and rolls back) |
 
 ## Data and attribution
 

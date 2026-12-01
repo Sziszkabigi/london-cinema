@@ -23,7 +23,12 @@ import {
   identityWarnings,
   planFilms,
 } from "./film-identity";
-import { countSeedRows, type Db, withIngestLock } from "./guards";
+import {
+  countSeedRows,
+  type Db,
+  type Executor,
+  withIngestLock,
+} from "./guards";
 import {
   applyFilmPlan,
   syncVenueScreenings,
@@ -51,7 +56,8 @@ import {
 } from "./sync-plan";
 
 export type IngestOptions = {
-  db: Db;
+  /** The database, or a transaction (dry runs roll everything back). */
+  db: Executor;
   client: Pick<
     ClusterflickClient,
     "getLatestReleaseTag" | "getIndex" | "getVenueFile"
@@ -99,13 +105,23 @@ type Downloaded = {
   transform: TransformStats;
 };
 
-export async function runIngest(options: IngestOptions): Promise<IngestResult> {
-  const { db } = options;
-  const locked = await withIngestLock(db, () => runLocked(options));
+/** A run holding the advisory lock (one ingest at a time). */
+export async function runIngest(
+  options: IngestOptions & { db: Db },
+): Promise<IngestResult> {
+  const locked = await withIngestLock(options.db, () =>
+    runIngestUnlocked(options),
+  );
   return locked.acquired ? locked.value : { kind: "locked" };
 }
 
-async function runLocked(options: IngestOptions): Promise<IngestResult> {
+/**
+ * The run itself, for a caller that already holds the lock, e.g. a dry run
+ * that executes everything inside one transaction and rolls it back.
+ */
+export async function runIngestUnlocked(
+  options: IngestOptions,
+): Promise<IngestResult> {
   const {
     db,
     client,
@@ -340,7 +356,7 @@ async function runLocked(options: IngestOptions): Promise<IngestResult> {
 
 /** Configured venues' stored sync state, by our slug. */
 async function readVenueState(
-  db: Db,
+  db: Executor,
   configured: readonly VenueConfig[],
 ): Promise<
   Map<string, { venueSourceId: number; lastProcessedRelease: string | null }>
