@@ -17,7 +17,11 @@ import {
   venueLocationLine,
 } from "@/domain/venues";
 import { DATE_RANGE_DAYS, first, parseDate } from "@/domain/whats-on-filters";
-import { getNextScreeningAt, getVenueBySlug } from "@/queries/cinemas";
+import {
+  getNextScreeningAt,
+  getVenueBySlug,
+  hasFreshListings,
+} from "@/queries/cinemas";
 import { getWhatsOn } from "@/queries/whats-on";
 
 export async function generateMetadata({
@@ -120,7 +124,10 @@ async function VenueListings({
 }) {
   // Reuse the What's on query, filtered to this cinema: same date handling,
   // same "hide started screenings", same grouping.
-  const listings = await getWhatsOn({ date, cinema: venue.slug }, now);
+  const [listings, fresh] = await Promise.all([
+    getWhatsOn({ date, cinema: venue.slug }, now),
+    hasFreshListings(venue.id, now),
+  ]);
   const showtimeCount = listings.reduce((n, l) => n + l.showtimeCount, 0);
   const day = describeDay(date, today);
 
@@ -132,6 +139,7 @@ async function VenueListings({
     const next = await getNextScreeningAt(
       venue.id,
       endOfDay > now ? endOfDay : now,
+      now,
     );
     const candidate = next ? londonDateOf(next) : null;
     if (candidate && candidate <= addDays(today, DATE_RANGE_DAYS - 1)) {
@@ -158,7 +166,16 @@ async function VenueListings({
         )}
       </div>
 
-      {listings.length === 0 ? (
+      {!fresh ? (
+        // Stale (ADR 0003, decision 8): don't claim nothing is on.
+        <EmptyState title="Listings temporarily unavailable">
+          <p>
+            We couldn&apos;t update {venue.name}&apos;s listings recently, so
+            we&apos;re not showing times that may be out of date. Please check
+            the cinema&apos;s own website.
+          </p>
+        </EmptyState>
+      ) : listings.length === 0 ? (
         <EmptyState
           title={
             date === today

@@ -11,5 +11,7 @@ export default defineConfig({
     // environment (jsdom) only when we start testing React components.
     environment: "node",
     include: ["src/**/*.test.ts"],
+    // Database tests need Docker; they run separately with `pnpm test:db`.
+    exclude: ["src/**/*.db.test.ts", "node_modules/**"],
   },
 });

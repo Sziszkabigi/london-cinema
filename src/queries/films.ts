@@ -6,6 +6,7 @@ import { getDb } from "@/db/client";
 import { films, screenings, venues } from "@/db/schema";
 import { filmSummaryColumns } from "./columns";
 import { escapeLikePattern } from "./escape-like";
+import { freshScreenings } from "./freshness";
 
 /**
  * Every film with upcoming screenings (optionally matching a title search),
@@ -15,7 +16,10 @@ export async function listFilmsShowing(
   { q }: { q?: string },
   now: Date,
 ): Promise<FilmShowing[]> {
-  const conditions: SQL[] = [gte(screenings.startsAt, now)];
+  const conditions: SQL[] = [
+    gte(screenings.startsAt, now),
+    freshScreenings(now),
+  ];
   if (q) conditions.push(ilike(films.title, `%${escapeLikePattern(q)}%`));
   const where = and(...conditions);
   const db = getDb();

@@ -14,6 +14,7 @@ import {
   showtimeColumns,
   venueSummaryColumns,
 } from "./columns";
+import { freshScreenings } from "./freshness";
 
 /**
  * A film by its URL slug, or null if there's no such film.
@@ -50,7 +51,13 @@ export async function getUpcomingScreenings(
     .from(screenings)
     .innerJoin(venues, eq(venues.id, screenings.venueId))
     // Uses screenings_film_id_starts_at_idx (film_id, starts_at).
-    .where(and(eq(screenings.filmId, filmId), gte(screenings.startsAt, now)))
+    .where(
+      and(
+        eq(screenings.filmId, filmId),
+        gte(screenings.startsAt, now),
+        freshScreenings(now),
+      ),
+    )
     .orderBy(asc(screenings.startsAt));
 
   return groupScreeningsByDay(rows);

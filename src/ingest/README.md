@@ -25,6 +25,16 @@ check for new data → retrieve → validate (Zod) → transform → enrich (TMD
     by `scripts/build-clusterflick-fixtures.ts`.
 - `film-identity.ts`: pure; collects film candidates across venues and
   plans which films to create, update or adopt, and their slugs.
+- `guards.ts`: the advisory lock (one ingest at a time) and the seed-data
+  check (ingest refuses while any seed row exists).
+- `load.ts`: database writes only: venue and mapping upserts, applying a
+  film plan, and each venue's sync in one transaction (upsert, 50% guard,
+  deletions only on a complete sync, sync state).
+- `run.ts`: `runIngest()`, one whole run (lock → seed check → release and
+  index → plan → download 4 at a time → transform → films → venues →
+  status). The CLI arrives in Step 4e.
+- Tests: `*.test.ts` are pure (`pnpm test`); `run.db.test.ts` runs whole
+  ingests against the test database with a fake client (`pnpm test:db`).
 
 **Planned**
 

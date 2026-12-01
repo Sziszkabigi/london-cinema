@@ -34,7 +34,8 @@ speed.
 ```bash
 pnpm dev          # local dev server, http://localhost:3000
 pnpm check        # lint + typecheck + format:check + test (run before handing over)
-pnpm test         # Vitest, single run
+pnpm test         # Vitest, single run (pure tests, no database)
+pnpm test:db      # database integration tests on <db>_test (needs pnpm db:up; never touches the app DB)
 pnpm format       # Prettier, write
 pnpm build        # production build
 pnpm db:up        # start local PostgreSQL 18 (Docker, 127.0.0.1:5433), waits until healthy

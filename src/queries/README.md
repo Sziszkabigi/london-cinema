@@ -19,7 +19,10 @@ writing SQL.
   screenings, with their cinema count (`GROUP BY` and `COUNT(DISTINCT)`) and
   their next screening (`DISTINCT ON`). The two queries run in parallel.
 - `cinemas.ts`: `listVenues()`, `getVenueBySlug(slug)` (cached per request),
-  and `getNextScreeningAt(venueId, from)` for the cinema page's empty state.
+  `getNextScreeningAt(venueId, from, now)` for the cinema page's empty state,
+  and `hasFreshListings(venueId, now)` for its "temporarily unavailable"
+  state.
+- `freshness.ts`: `freshScreenings(now)`, the shared staleness condition.
   The cinema page's listings reuse `getWhatsOn({ date, cinema })`.
 - `columns.ts`: the shared column selections (film, venue, showtime) that
   match the domain types. Add new columns here and every query gets them.
@@ -35,7 +38,7 @@ writing SQL.
 - Return `domain` types, so pages never depend on table shapes.
 - Take `now` as a parameter instead of reading the clock inside, so results
   are predictable and testable.
-- **Freshness** (ADR 0003, decision 8; arrives in Step 4d): every query that
+- **Freshness** (ADR 0003, decision 8): every query that
   returns screenings, or counts or lists things based on them, hides venues
   whose last complete sync is older than `freshnessCutoff(now)`
   (`src/domain/freshness.ts`). One shared condition, used everywhere, so
@@ -46,3 +49,5 @@ writing SQL.
   (`screeningWindow`) and grouping (`groupFilmListings`). Keep the SQL simple
   and index-friendly: filter on a `starts_at` range, never on expressions like
   `extract(hour ...)`.
+- Integration tests (`*.db.test.ts`, `pnpm test:db`) run the real queries
+  against the test database, e.g. `freshness.db.test.ts`.

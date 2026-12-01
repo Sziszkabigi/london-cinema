@@ -30,6 +30,7 @@ import {
   venueSummaryColumns,
 } from "./columns";
 import { escapeLikePattern } from "./escape-like";
+import { freshScreenings } from "./freshness";
 
 /**
  * Film listings for the "What's on" page: one London day, matching the
@@ -54,6 +55,7 @@ export async function getWhatsOn(
   const conditions: SQL[] = [
     gte(screenings.startsAt, window.from),
     lt(screenings.startsAt, window.to),
+    freshScreenings(now),
   ];
   // Search matches the film title OR the cinema name: "dune" finds the film
   // everywhere, "prince charles" finds everything at that cinema.
@@ -113,6 +115,7 @@ export async function getWhatsOnFilterOptions(
     const inWindow = and(
       gte(screenings.startsAt, window.from),
       lt(screenings.startsAt, window.to),
+      freshScreenings(now),
     );
     // Two small independent queries, run in parallel.
     const [venueResult, formatResult] = await Promise.all([

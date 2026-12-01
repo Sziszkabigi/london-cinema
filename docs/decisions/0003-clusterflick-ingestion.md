@@ -338,7 +338,10 @@ tests for each scenario above.
 ### 8. Deletions and freshness
 
 **Deletions happen only on a complete sync** (decision 7). ADR 0002's rules
-still apply: one transaction per venue; upsert with `last_seen_at`; delete
+still apply (refined in Step 4d: "unseen" means **not in this run's incoming
+set of `source_ref`s**, compared directly rather than via `last_seen_at`
+timestamps, so it can't depend on clocks; `last_seen_at` is still written
+for monitoring): one transaction per venue; upsert with `last_seen_at`; delete
 only within the incoming range; never delete past screenings or anything
 beyond the range; the venue must be mapped with Clusterflick as its
 authoritative source. A complete sync means:
