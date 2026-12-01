@@ -122,6 +122,7 @@ database.
 | `pnpm typecheck`     | TypeScript type check                                                                    |
 | `pnpm test`          | Run tests once (`pnpm test:watch` to watch)                                              |
 | `pnpm test:db`       | Database integration tests (on a separate `_test` database)                              |
+| `pnpm test:e2e`      | Browser and accessibility tests (isolated `_e2e` database with seed data)                |
 | `pnpm format`        | Format all files with Prettier                                                           |
 | `pnpm check`         | Lint, type check, format check and tests                                                 |
 | `pnpm db:up`         | Start the local database and wait until ready                                            |

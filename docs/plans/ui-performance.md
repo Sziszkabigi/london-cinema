@@ -90,8 +90,26 @@ Each stage is small, testable on its own, and ends with `pnpm check`,
   keyboard flows, and axe (no serious or critical violations).
 - **Accept:** green locally and in CI, with the baseline UI passing (or its
   issues listed).
-- **Alternative:** keep using the manual screenshot and keyboard scripts.
-  That's cheaper, but nothing can be repeated in CI.
+- **Done (2026-12-01):**
+  - `@playwright/test` 1.65.1 and `@axe-core/playwright` 4.14.0 (dev only,
+    exact versions, at least 7 days old);
+  - `pnpm test:e2e`, with 33 tests in `e2e/`;
+  - an isolated `<db>_e2e` database: guarded, never reset if it holds real
+    data, seeded deterministically;
+  - a CI job (`e2e`, with Playwright's Chromium).
+- **Findings in the current UI** (recorded as known issues, not fixed in
+  Stage 1):
+  1. **Without JavaScript, all main content stays a skeleton.** Filters and
+     listings are inside `<Suspense>` and are revealed by an inline script.
+     On mobile, the filter panel also needs JavaScript to open. Tests are
+     marked `test.fail`. **Proposed: fix before Stage 4** (a "Stage 1b").
+     Either render listings without streaming (pages take 20–200 ms, so the
+     skeletons add little), or keep streaming only where JavaScript is
+     certain.
+  2. **Showtime buttons fail WCAG 2.5.3 (Label in Name)**, flagged serious
+     by axe: the visible "13:00 IMAX" isn't a continuous part of the name
+     "Book 13:00, … IMAX (opens in a new tab)". Listed in
+     `KNOWN_A11Y_ISSUES`; fix planned in Stage 10, or earlier with 1b.
 
 ### Stage 2: Filter model (pure domain, no visible change)
 
