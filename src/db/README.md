@@ -24,7 +24,9 @@ a nullable area id, now a region id: see `src/domain/regions.ts`), and
 `screenings.occasions`, `ingest_runs.mode` and the `partial` status, and the
 release unique index removed. Its `origin` backfill (a `row_origin` enum)
 is hand-edited and guarded: it aborts if any ingest run, non-seed screening
-or non-seed venue mapping exists.
+or non-seed venue mapping exists. `0003_film_identity` (ADR 0003, decision
+6): `films.identity_key` (unique), `films.kind` (`film` | `programme`) and
+`films.component_tmdb_ids`; its backfill only runs when all films are seed.
 
 **Tables:** `venues` (curated) ─< `venue_sources` (each source's venue id),
 `venues` ─< `screenings` >─ `films`, and `ingest_runs` (a run log). Identity

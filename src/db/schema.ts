@@ -175,12 +175,26 @@ export const venueSources = pgTable(
 // films: one row per film, shared by all venues showing it
 // ---------------------------------------------------------------------------
 
+/**
+ * A single film, or a programme of several (a double bill and similar,
+ * ADR 0003 decision 6), which is a standalone entry with its own page.
+ */
+export const filmKind = pgEnum("film_kind", ["film", "programme"]);
+
 export const films = pgTable(
   "films",
   {
     id: id(),
-    /** URL-friendly unique name, e.g. "alien-1979" → /films/alien-1979 */
+    /** URL-friendly unique name, e.g. "alien-348" → /films/alien-348. Never changes. */
     slug: text().notNull(),
+    /**
+     * Identity (ADR 0003, decision 6; src/domain/film-keys.ts):
+     * "tmdb:<id>", "title:<normalised title>[/<runtime>m]", or for programmes
+     * "programme:<source>/<venue>/<showing id>". Unique, so ingestion
+     * finds the same row on every run.
+     */
+    identityKey: text().notNull(),
+    kind: filmKind().notNull().default("film"),
     /**
      * TMDB id, used to fetch details and posters. Nullable because some
      * screenings never match a TMDB film (e.g. "Secret Screening"). Unique
@@ -188,6 +202,11 @@ export const films = pgTable(
      * in a unique column.)
      */
     tmdbId: integer(),
+    /**
+     * Programmes only: the TMDB ids of the films they contain, when known.
+     * Stored for linking later; never used for identity.
+     */
+    componentTmdbIds: integer().array(),
     title: text().notNull(),
     releaseYear: smallint(),
     runtimeMinutes: smallint(),
@@ -203,6 +222,7 @@ export const films = pgTable(
   },
   (t) => [
     unique("films_slug_unique").on(t.slug),
+    unique("films_identity_key_unique").on(t.identityKey),
     unique("films_tmdb_id_unique").on(t.tmdbId),
   ],
 );

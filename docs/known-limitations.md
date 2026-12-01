@@ -16,6 +16,17 @@ grouped by the phase expected to address them.
   under the previous evening. Revisit once real data shows how common these
   are.
 
+- **Same programme, several cinemas:** programmes (double bills) are keyed
+  by each venue's own event, so the same programme at three cinemas has three
+  pages (e.g. "The Lord of the Rings Trilogy (Extended Editions)" on
+  2026-12-01). A future UI step could group them for discovery without
+  merging their identities (ADR 0003, decision 6).
+- **Unmatched films without a runtime** are matched by title alone, so
+  different films with the same generic title could share a page (ADR 0003,
+  decision 6).
+- **Old film URLs can stop working** when an unmatched film's screenings move
+  to an existing TMDB film. Redirects are future work.
+
 ## Phase 5: TMDB
 
 - **Posters are typographic placeholders.** `FilmPoster` will show TMDB images

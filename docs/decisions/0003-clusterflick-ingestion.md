@@ -186,40 +186,89 @@ A screening's `source_ref` is:
 
 ### 6. Film identity and stable URLs
 
-| Case                                              | Identity                                             | Slug (assigned once, never changed)    |
-| ------------------------------------------------- | ---------------------------------------------------- | -------------------------------------- |
-| Has a TMDB id                                     | `films.tmdb_id` (unique)                             | `<title>-<tmdbId>`, e.g. `alien-348`   |
-| No TMDB id                                        | Normalised title                                     | `<title>`, e.g. `secret-screening`     |
-| Programme (`multiple-movies`, e.g. a double bill) | A programme key (below), never a component's TMDB id | `<title>`, with `-2`, `-3`... if taken |
+Every film or programme has one unique **`films.identity_key`**
+(`src/domain/film-keys.ts`), and a `films.kind` (`film` | `programme`):
+
+| Case                                              | `identity_key`                                   | Slug (assigned once, never changed)    |
+| ------------------------------------------------- | ------------------------------------------------ | -------------------------------------- |
+| Has a TMDB id                                     | `tmdb:<id>` (and `films.tmdb_id`)                | `<title>-<tmdbId>`, e.g. `alien-348`   |
+| No TMDB id                                        | `title:<normalised title>[/<runtime>m]`          | `<title>`, e.g. `secret-screening`     |
+| Programme (`multiple-movies`, e.g. a double bill) | `programme:clusterflick/<venue id>/<showing id>` | `<title>`, with `-2`, `-3`... if taken |
+
+Taken slugs get `-2`, `-3`... in every case.
 
 **Programmes (double bills and similar)** are standalone entries with their
-own stable identity (decided 2026-12-01):
+own stable identity (decided 2026-12-01, refined in Step 4c):
 
-- They're **never attached to one component film's TMDB id**, so a double
-  bill doesn't appear as a screening of only one of its films.
-- **Programme key:**
-  - with component TMDB ids: `programme:<sorted component ids>` (e.g.
-    `programme:78+335984`), so the same pairing is one entry across venues
-    whatever each venue calls it;
-  - without them: scoped to the venue, `programme:<venue id>:<normalised
-title>`, so **unrelated programmes are never merged just because their
-    titles match**.
-- Stored in a new unique `films.programme_key` column, together with a
-  `films.kind` (`film` | `programme`). This needs a migration in Step 4c.
-- Linking a programme to its component films (e.g. "also showing as part of
-  a double bill") is possible later, using the stored component ids.
+- They're **never attached to a component film's TMDB id** (`tmdb_id` stays
+  null), so a double bill never appears as a screening of only one of its
+  films.
+- **Keyed by the venue's own event** (`showingId`), not by TMDB ids:
+  - Clusterflick lists the component films it _matched_, not the films a
+    programme contains, so a "complete set" of TMDB ids can't be verified
+    from the data.
+  - Two programmes with the same films aren't necessarily the same programme
+    ("Blade Runner: Double Feature" vs an all-nighter).
+  - So different programmes are never merged: not by title, and not by the
+    films they contain.
+  - `showingId`s were stable between releases (checked 30 Nov → 1 Dec: every
+    showing present in both kept its id and title).
+- The component TMDB ids are stored (`films.component_tmdb_ids`) for linking
+  later ("also showing as part of a double bill"), never for identity.
+- **Trade-off:** the same programme at several venues becomes several
+  entries. On 2026-12-01 this affected one programme: "The Lord of the Rings
+  Trilogy (Extended Editions)" at three venues, which gets three pages.
 
 - The title is the most common title across venues (ties: the shortest);
   runtime and certificate are chosen the same way.
-- **Preserving URLs when a film gains a match:** if a showing that was stored
-  against an unmatched film arrives with a TMDB id, the match is found through
-  the **same `source_ref`s**, not by title. The existing film row is
-  **adopted**: its `tmdb_id` is set and its slug is kept, so its URL keeps
-  working. Matching on `source_ref` avoids wrongly merging two films that
-  happen to share a title.
-- If the TMDB id already belongs to another film, the screenings move to that
-  film. The old URL then stops working, which is a known limitation (redirects
-  may come later). Films without screenings for 30 days are removed.
+
+**Unmatched films (no TMDB id): merged only without evidence of a
+difference** (Step 4c review):
+
+- The key is the normalised title **plus the runtime when known**. Live data
+  on 2026-12-01 showed both cases:
+  - same title and runtime, really one film: "The Snowman and The Snowman
+    and the Snowdog" at 7 ODEONs (52 min), "The Four" at 3 (135 min), so
+    they're one film each;
+  - same title, different runtime: "We're Going on a Bear Hunt / The Tiger
+    Who Came to Tea", 53 min at Picturehouse but 60 min at Vue, probably
+    different packages, so two films.
+- **Unavoidable ambiguity:**
+  - Without a runtime there's no evidence either way, so the title decides.
+    Two different films with the same title and no runtime (e.g. generic
+    "Secret Screening" events) would share one page. In practice such
+    titles usually name the venue or series, e.g. "Flashback Films at
+    Everyman Muswell Hill".
+  - A venue that reuses one title for different films with the same runtime
+    can't be told apart from the data.
+  - A wrong TMDB match by Clusterflick merges distinct films under one TMDB
+    id. We can't detect it; a manual overrides list (ADR 0002) is future
+    work.
+
+**Continuity: URLs survive identity changes.** An unmatched film's identity
+can change: it gains a TMDB match, or a venue corrects its title or runtime.
+The existing row is then re-keyed and keeps its slug, so its URL keeps
+working, when **all** of these hold:
+
+1. it's an unmatched film (never a programme or a TMDB-matched film);
+2. its old identity has disappeared: no venue in this run still reports
+   it, and it has no stored screenings at venues this run didn't process;
+3. the new identity's screenings are currently stored against it, i.e. the
+   same `source_ref`s. The evidence is the screenings, never the title, so
+   unrelated films are never merged.
+
+The strongest evidence wins, and each row is re-keyed at most once.
+
+**What isn't preserved:** if the new identity already exists (e.g. the TMDB
+film is already listed via other venues), the screenings move to it, and the
+old row is removed once it has had no screenings for 30 days. Its URL then
+stops working. Redirects are future work.
+
+**Future UI grouping (not implemented).** The same programme at several
+cinemas, or the same unmatched title at several venues, has separate
+identities. A later UI step could group them for discovery, e.g. by
+normalised title plus component TMDB ids, without merging their database
+identities.
 
 ### 7. Sync state, retries, `--force` and `--venue`
 

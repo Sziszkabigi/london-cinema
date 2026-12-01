@@ -18,14 +18,17 @@ check for new data → retrieve → validate (Zod) → transform → enrich (TMD
     only, truncation detection. Tested with a fake `fetch`.
   - `schema.ts`: Zod schemas, validating venue files record by record and
     stripping everything TMDB-derived except the id (the licence boundary).
+  - `transform.ts`: pure; a validated venue file → screenings: identity
+    (`<venue>/<showingId>/<time>/<variant>`), merging of equivalent copies,
+    film/programme references, and data hygiene (ADR 0003, decisions 5, 6, 9).
   - `fixtures/`: licence-safe samples of real data (see its README), built
     by `scripts/build-clusterflick-fixtures.ts`.
+- `film-identity.ts`: pure; collects film candidates across venues and
+  plans which films to create, update or adopt, and their slugs.
 
 **Planned**
 
 - A shared `ListingsSource` interface for sources.
-- `sources/clusterflick/transform.ts` (Step 4c): a pure function from the
-  source's format to `domain` types, tested against `fixtures/`.
 - `enrich/`: film details from TMDB.
 - `load.ts`: writes to the database.
 - `run.ts` and `cli.ts`: run the pipeline.

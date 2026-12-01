@@ -16,6 +16,7 @@
  */
 import { eq } from "drizzle-orm";
 import { getServerEnv } from "@/config/env";
+import { titleKey, tmdbKey } from "@/domain/film-keys";
 import { londonDateOf } from "@/domain/london-time";
 import { closeDb, getDb } from "@/db/client";
 import { films, screenings, venueSources, venues } from "@/db/schema";
@@ -55,7 +56,13 @@ async function main() {
 
     // 3. Films: upsert by slug.
     const filmIds = new Map<string, number>();
-    for (const { slug, ...details } of SEED_FILMS) {
+    for (const { slug, ...film } of SEED_FILMS) {
+      // Same identity keys as ingestion (src/domain/film-keys.ts).
+      const identityKey =
+        film.tmdbId !== null
+          ? tmdbKey(film.tmdbId)
+          : titleKey(film.title, film.runtimeMinutes);
+      const details = { ...film, identityKey, kind: "film" as const };
       const [row] = await tx
         .insert(films)
         .values({ slug, ...details, origin: "seed" })
