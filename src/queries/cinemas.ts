@@ -1,14 +1,13 @@
 import "server-only";
 
-import { and, asc, eq, gte, or, sql } from "drizzle-orm";
+import { and, eq, gte, or, sql } from "drizzle-orm";
 import { cache } from "react";
 import type { VenueDetails, VenueListItem } from "@/domain/venues";
 import { getDb } from "@/db/client";
 import { freshnessCutoff } from "@/domain/freshness";
 import { SEED_SOURCE } from "@/domain/sources";
-import { screenings, venueSources, venues } from "@/db/schema";
+import { venueSources, venues } from "@/db/schema";
 import { venueSummaryColumns } from "./columns";
-import { freshScreenings } from "./freshness";
 
 /** All venues for the Cinemas page (grouping by region happens in the domain). */
 export async function listVenues(): Promise<VenueListItem[]> {
@@ -38,31 +37,6 @@ export const getVenueBySlug = cache(
     return venue ?? null;
   },
 );
-
-/**
- * When this venue's next screening at or after `from` starts, or null. Used by
- * the cinema page's empty state to point to the next day with screenings.
- */
-export async function getNextScreeningAt(
-  venueId: number,
-  from: Date,
-  now: Date,
-): Promise<Date | null> {
-  const [next] = await getDb()
-    .select({ startsAt: screenings.startsAt })
-    .from(screenings)
-    // Uses screenings_venue_id_starts_at_idx (venue_id, starts_at).
-    .where(
-      and(
-        eq(screenings.venueId, venueId),
-        gte(screenings.startsAt, from),
-        freshScreenings(now),
-      ),
-    )
-    .orderBy(asc(screenings.startsAt))
-    .limit(1);
-  return next?.startsAt ?? null;
-}
 
 /**
  * Whether this venue's listings are fresh (ADR 0003, decision 8): it has a

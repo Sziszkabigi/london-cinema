@@ -14,6 +14,10 @@ helpers such as converting times to London time.
   range and hides screenings that have already started.
 - `whats-on-filters.ts`: shared URL parsing for listing pages: the date
   (within the selectable range) and the search text.
+- `date-range.ts`: the seven-day browsing window (Stage 6): today and the
+  next six days, London calendar dates (`browsingWindow`), and the instant
+  it ends (`rangeEnd`, London midnight, for queries). Everything takes a
+  `DateRange`, so a calendar could widen it later.
 - `listing-filters.ts`: the multi-select filter model (Stage 2 of
   docs/plans/ui-performance.md): several areas, up to 20 cinemas, canonical
   URLs (repeated `area`/`cinema` parameters), compatibility between areas

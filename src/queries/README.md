@@ -22,17 +22,25 @@ writing SQL.
 - `film.ts`:
   - `getFilmBySlug(slug)`: wrapped in React's `cache()`, so a page and its
     `generateMetadata` share one query per request.
-  - `getUpcomingScreenings(filmId, now, filters?)`: every future screening,
+  - `getUpcomingScreenings(filmId, now, filters?, until?)`: upcoming
+    screenings before `until` (pages pass the end of the seven-day window),
     optionally narrowed by areas, cinemas, time of day (London hours, on
     every day) and format, grouped by
     London date, then cinema.
-- `films.ts`: `listFilmsShowing({ q }, now)`: films with upcoming
-  screenings, with their cinema count (`GROUP BY` and `COUNT(DISTINCT)`) and
+- `films.ts`: `listFilmsShowing({ q }, now, until?)`: films with upcoming
+  screenings before `until` (the window's end), with their cinema count (`GROUP BY` and `COUNT(DISTINCT)`) and
   their next screening (`DISTINCT ON`). The two queries run in parallel.
-- `cinemas.ts`: `listVenues()`, `getVenueBySlug(slug)` (cached per request),
-  `getNextScreeningAt(venueId, from, now)` for the cinema page's empty state,
-  and `hasFreshListings(venueId, now)` for its "temporarily unavailable"
-  state.
+- `whats-on.ts` (dates):
+  - `getNextScreeningDate(filters, now, until)`: the first later London
+    date with a visible screening matching the filters (time of day on any
+    day) before `until` (the end of the seven-day window), for empty days
+    on What's on and cinema pages. One indexed query.
+- `conditions.ts`: the listing filters as SQL conditions
+  (`selectionConditions`, `timeOfDayCondition`), shared by What's on, film
+  pages and the next-date query, so they never disagree.
+- `cinemas.ts`: `listVenues()`, `getVenueBySlug(slug)` (cached per request)
+  and `hasFreshListings(venueId, now)` for the cinema page's "temporarily
+  unavailable" state.
 - `freshness.ts`: `freshScreenings(now)`, the shared staleness condition.
   The cinema page's listings reuse `getWhatsOn({ date, cinemas: [slug] })`.
 - `columns.ts`: the shared column selections (film, venue, showtime) that

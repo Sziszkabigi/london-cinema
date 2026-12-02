@@ -6,8 +6,9 @@ import { ActiveFilters } from "@/components/listings/filter-chips";
 import { FilmListingCard } from "@/components/listings/film-listing-card";
 import { Container } from "@/components/ui/container";
 import { EmptyState } from "@/components/ui/empty-state";
-import { describeDay } from "@/domain/display";
-import { addDays, londonDateOf, londonLocalToUtc } from "@/domain/london-time";
+import { browsingWindow, type DateRange, rangeEnd } from "@/domain/date-range";
+import { describeDay, shortDate } from "@/domain/display";
+import { londonDateOf } from "@/domain/london-time";
 import {
   hasActiveListingFilters,
   type ListingFilters,
@@ -24,13 +25,8 @@ import {
 } from "@/domain/listing-links";
 import { isSlug } from "@/domain/slug";
 import { chainLabel, mapUrl, venueLocationLine } from "@/domain/venues";
-import { DATE_RANGE_DAYS } from "@/domain/whats-on-filters";
-import {
-  getNextScreeningAt,
-  getVenueBySlug,
-  hasFreshListings,
-} from "@/queries/cinemas";
-import { getWhatsOn } from "@/queries/whats-on";
+import { getVenueBySlug, hasFreshListings } from "@/queries/cinemas";
+import { getNextScreeningDate, getWhatsOn } from "@/queries/whats-on";
 
 export async function generateMetadata({
   params,
@@ -79,7 +75,9 @@ export default async function CinemaPage({
   // Only what this page uses (date, time, format); anything else is dropped
   // by the canonical redirect, which keeps standard UTM parameters.
   const raw = await searchParams;
-  const filters = cinemaPageFilters(parseListingFilters(raw, today));
+  // Selectable: the seven-day browsing window (date-range.ts).
+  const range = browsingWindow(today);
+  const filters = cinemaPageFilters(parseListingFilters(raw, today, range));
   const path = `/cinemas/${venue.slug}`;
   const target = canonicalRedirect(
     path,
@@ -132,6 +130,7 @@ export default async function CinemaPage({
         <DateSelector
           selectedDate={filters.date}
           today={today}
+          range={range}
           // Changing the date keeps the time and format.
           hrefForDate={(d) =>
             cinemaPageHref(venue.slug, { ...filters, date: d }, today)
@@ -148,6 +147,7 @@ export default async function CinemaPage({
         venue={{ id: venue.id, slug: venue.slug, name: venue.name }}
         filters={filters}
         today={today}
+        range={range}
         now={now}
       />
     </Container>
@@ -158,11 +158,13 @@ async function VenueListings({
   venue,
   filters,
   today,
+  range,
   now,
 }: {
   venue: { id: number; slug: string; name: string };
   filters: ListingFilters;
   today: string;
+  range: DateRange;
   now: Date;
 }) {
   const { date } = filters;
@@ -177,21 +179,16 @@ async function VenueListings({
   const showtimeCount = listings.reduce((n, l) => n + l.showtimeCount, 0);
   const day = describeDay(date, today);
 
-  // For the empty state: the next day this cinema has screenings, if it's
-  // within the selectable range.
-  // (Not with filters: the next screening might not match them.)
+  // For the empty state: the next date this cinema has screenings matching
+  // the time and format, offered as a link (never an automatic jump).
   let nextDate: string | null = null;
-  if (listings.length === 0 && !filtered) {
-    const endOfDay = londonLocalToUtc(addDays(date, 1), "00:00");
-    const next = await getNextScreeningAt(
-      venue.id,
-      endOfDay > now ? endOfDay : now,
+  if (listings.length === 0 && fresh) {
+    const next = await getNextScreeningDate(
+      { ...filters, cinemas: [venue.slug] },
       now,
+      rangeEnd(range),
     );
-    const candidate = next ? londonDateOf(next) : null;
-    if (candidate && candidate <= addDays(today, DATE_RANGE_DAYS - 1)) {
-      nextDate = candidate;
-    }
+    if (next && next <= range.last) nextDate = next;
   }
 
   return (
@@ -227,8 +224,24 @@ async function VenueListings({
           <p>
             {venue.name} has nothing{" "}
             {date === today ? "more today" : "on this day"} at the selected time
-            of day or format.
+            of day or format.{" "}
+            {nextDate
+              ? `Next matching screenings: ${shortDate(nextDate, today)}.`
+              : "No later day in the next 7 days matches them either."}
           </p>
+          {nextDate && (
+            <Link
+              href={cinemaPageHref(
+                venue.slug,
+                { ...filters, date: nextDate },
+                today,
+              )}
+              scroll={false}
+              className="mt-5 mr-3 inline-block rounded-md border border-gold/60 px-4 py-2 text-sm font-medium text-gold transition-colors hover:bg-gold hover:text-background"
+            >
+              {`Next screenings: ${shortDate(nextDate, today)}`}
+            </Link>
+          )}
           <Link
             href={clearFiltersHref(filters, today, `/cinemas/${venue.slug}`)}
             scroll={false}
@@ -248,7 +261,7 @@ async function VenueListings({
           <p>
             {nextDate
               ? `${venue.name}'s next screenings are on ${describeDay(nextDate, today).fullLabel}.`
-              : `${venue.name} has no other screenings listed yet.`}
+              : `${venue.name} has no other screenings in the next 7 days.`}
           </p>
           {nextDate && (
             <Link

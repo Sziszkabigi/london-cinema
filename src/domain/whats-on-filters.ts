@@ -8,13 +8,8 @@
  * causing an error. This module also runs in the browser, so it uses plain
  * regular expressions rather than Zod.
  */
+import { browsingWindow, type DateRange, isInRange } from "./date-range";
 import { addDays } from "./london-time";
-
-/** How many days can be selected: today plus the next 13. */
-export const DATE_RANGE_DAYS = 14;
-
-/** How many days the desktop date selector shows before the calendar button. */
-export const DATE_SELECTOR_VISIBLE_DAYS = 7;
 
 /** What Next.js passes to a page as `searchParams` (after awaiting it). */
 export type RawSearchParams = Record<string, string | string[] | undefined>;
@@ -31,16 +26,20 @@ export function first(
 }
 
 /**
- * A real calendar date (rejects 2026-02-30) within the selectable range,
- * otherwise today. Shared by every page with a date selector.
+ * A real calendar date (rejects 2026-02-30) within the selectable range
+ * (default: the seven-day browsing window), otherwise today. Shared by every
+ * page with dates.
  */
-export function parseDate(value: string | undefined, today: string): string {
+export function parseDate(
+  value: string | undefined,
+  today: string,
+  range: DateRange = browsingWindow(today),
+): string {
   if (value === undefined || !ISO_DATE.test(value)) return today;
   const date = value;
   // addDays(date, 0) normalises impossible dates (2026-02-30 → 2026-03-02).
   if (addDays(date, 0) !== date) return today;
-  const last = addDays(today, DATE_RANGE_DAYS - 1);
-  return date >= today && date <= last ? date : today;
+  return isInRange(date, range) ? date : today;
 }
 
 /** Search text: whitespace collapsed, trimmed, capped; empty → undefined. */

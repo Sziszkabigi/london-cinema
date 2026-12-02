@@ -6,7 +6,9 @@
 - **Constraints:**
   - keep the current visual design, film identities, URLs (old links keep
     working) and booking links;
-  - every future screening stays reachable, including ones a year ahead.
+  - every screening in the **seven-day browsing window** stays reachable
+    (product decision of 2026-12-02, Stage 6). Later screenings are still
+    stored and become browsable as the window moves on.
 
 ## Baseline (2026-12-01, production build, local database with real data)
 
@@ -54,7 +56,8 @@ Also:
 - Every page in a full sweep returns 200 in ≤ 250 ms (local production
   build).
 - **Reachability: 100%.** A sweep that follows only the UI's links reaches a
-  booking link for every future screening in the database.
+  booking link for every screening in the seven-day browsing window (today
+  and the next six days, London time; Stage 6).
 - No horizontal overflow at 320, 375, 768 or 1280 px.
 - No serious or critical accessibility violations (axe, if Stage 1 is
   approved).
@@ -281,23 +284,88 @@ Each stage is small, testable on its own, and ends with `pnpm check`,
     state.
   - Absolute canonical URLs: `docs/deployment-checklist.md` (option A).
 
-### Stage 6: Dates across the whole range
+### Stage 6: The seven-day browsing window
 
-- The selectable range runs from today to **the last date with screenings**
-  (from the database, capped at 400 days). Today's limit of 14 days is
-  removed.
-- Mobile keeps the swipeable row of 14 days and gains the "More dates"
-  calendar (today it's desktop only). Desktop keeps 7 days plus the
-  calendar. Both get previous and next day arrows.
-- The native date picker uses `min` and `max`. Without JavaScript, a small
-  GET form with a date field and "Go".
-- **Today is the default everywhere** (London time), including film pages.
-- An empty day (on What's on, a film page or a cinema page, with the
-  current filters) shows a clear empty state: "Nothing on Tue 1 Dec. Next
-  screenings: Wed 16 Dec", with a direct link. It's the next date with
-  matching screenings, computed by one indexed query.
-- **Accept:** 8 Dec 2027 is reachable through the UI; out-of-range dates
-  fall back to today.
+**Product decision (2026-12-02).** The app's main use case is finding a film
+to watch **today, tomorrow or at the weekend**, at a convenient cinema. So
+every page with dates offers a rolling **seven-day window: today and the
+following six days** (London time), and nothing beyond it. This replaces the
+original Stage 6 (a calendar over every date with screenings, up to 400
+days), which was built and reviewed, then simplified.
+
+- **Window:** `src/domain/date-range.ts` (`browsingWindow`, `rangeEnd`).
+  Today is the default everywhere. Dates outside the window (yesterday,
+  today + 7, 300 days ahead, impossible dates) fall back to today through
+  the canonical redirect, keeping the filters.
+- **Date selector:** the seven days as plain links, on every page with
+  dates (What's on, cinema pages). Desktop: one row. Phones and tablets: the
+  swipeable row, keeping the selected day in view. No calendar, no "More
+  dates", no arrows. Works the same without JavaScript.
+- **Filters:** changing the date keeps every compatible selection
+  (`dateHref`, `cinemaPageHref`).
+- **Empty days:** "Nothing on Fri 4 Dec" or "No screenings match your
+  filters", with a **"Next screenings: Sat 5 Dec" link to the next date in
+  the window** with matching screenings (`getNextScreeningDate`, bounded by
+  the window's end; one indexed query). Never an automatic jump, and never a
+  date beyond the window: otherwise the text says "No later day in the next
+  7 days matches them either" or "…has no other screenings in the next 7
+  days". Wording says "next 7 days", never "this week": the window rolls
+  and isn't a calendar week.
+- **Later dates are never shown, not even as plain text** (decision of
+  2026-12-02): a film with nothing in the window says "Not showing in the
+  next 7 days" and nothing more. A calendar or a separate "Coming soon"
+  feature can be considered if users ask for it.
+- **Film pages:** list only the window's days ("Screenings in the next 7
+  days"); a film with nothing in the window says "Not showing in the next 7
+  days". The single-day layout and per-day pagination stay in Stage 8.
+- **Films list:** films with screenings in the window.
+- **Data:** ingestion and retention are unchanged; every valid future
+  screening is still stored.
+- **Measurements:** `pnpm measure` picks its worst cases inside the window,
+  and the reachability sweep expects every bookable screening in the window
+  (`IN_WINDOW` in `scripts/measure-pages.ts`).
+
+**Accept:**
+
+- `/` is today (London); each page with dates offers exactly 7 days, today
+  to today + 6, as links that keep the filters.
+- Today + 6 is selectable; today + 7 and later fall back to today.
+- No calendar, date input or "More dates" control anywhere.
+- Empty-state links stay within the window; a screening beyond it is never
+  offered, listed, linked or mentioned (film pages, cinema pages, What's
+  on, films list). Messages say "next 7 days", not "this week".
+- Works on desktop, mobile, by keyboard and without JavaScript; axe passes.
+- Reachability 100% for the window.
+
+**Tests:** unit (the window, month/year ends, leap days, clock changes,
+London midnight in GMT and BST, parsing, empty-state actions); database (the
+next date within the window, the window's end at London midnight in BST,
+filters, time of day, stale venues; film pages and the films list stop at
+the window's end); browser (`e2e/dates.spec.ts`: seven days, filters kept,
+boundaries, empty days, a fixture screening 300 days ahead that must never
+appear, film pages, films list, mobile, keyboard, no JavaScript; axe on the
+window's last day and the 320 px selector).
+
+**Adding a calendar later** (if users ask for it): everything takes a
+`DateRange`, so the steps are:
+
+1. a wider range, e.g. today to the last date with screenings (a cached
+   `max(starts_at)` query, capped);
+2. a "More dates" control: the native date picker with `min` and `max`,
+   building each link from the page's link for today (in canonical URLs the
+   date comes first), plus a small GET form ("Go to date") without
+   JavaScript;
+3. years in labels for far dates (`needsYear` in `src/domain/display.ts`
+   already does this: "Wed 8 Dec 2027");
+4. widen `IN_WINDOW` in the measurement script and expect a much longer
+   reachability sweep (the full-range version crawled about 31,000 pages).
+
+The reviewed full-range implementation is kept as a local, git-ignored
+patch: `backups/stage6-calendar-variant-20261202/`.
+
+- **Done (2026-12-02)**, as above. Shared SQL filter conditions moved to
+  `src/queries/conditions.ts` (What's on, film pages and the next-date
+  query can't disagree).
 
 ### Stage 7: What's on, paginated
 
@@ -321,28 +389,27 @@ Each stage is small, testable on its own, and ends with `pnpm check`,
 
 ### Stage 8: Film pages by date
 
-- **One date at a time, defaulting to today** (London time). There's no
-  automatic jump: Avengers today shows "No screenings today. Next
-  screenings: Wed 16 Dec", with a direct link.
-- The standard date selector over the whole range, plus "next date with
-  screenings" and "previous date with screenings" links for this film, so
-  long runs are quick to step through (157 dates at most).
-- A summary line, e.g. "66 cinemas on Wed 16 Dec · screenings on 19 dates
-  until 3 Jan".
+- **One date at a time, defaulting to today** (London time), within the
+  seven-day browsing window (Stage 6). There's no automatic jump: a film
+  with nothing today shows "No screenings today. Next screenings: Sat 5
+  Dec", with a direct link, only when that date is in the window.
+- The standard seven-day date selector, keeping the filters.
+- A summary line, e.g. "66 cinemas on Sat 5 Dec · screenings on 4 of the
+  next 7 days".
 - The same Area filter as What's on (reused).
 - Cinemas sorted by region, then name, **15 per page** within a day (the
   busiest film-day has 66).
 - URLs: `/films/<slug>?date=…&area=…&page=…`. The plain `/films/<slug>`
   (today) stays canonical and keeps working.
-- **Measured worst case:** the busiest film-day page (Avengers on its
-  busiest date, page 1).
-- **Accept:** the film page target is met; every film-day and page is
-  reachable.
+- **Measured worst case:** the busiest film-day page in the window, page 1.
+- **Accept:** the film page target is met; every film-day and page in the
+  window is reachable.
 
 ### Stage 9: Films list, paginated
 
-- **48 films per page**, with search across all films and the next
-  screening shown as now. Page links keep the search.
+- **48 films per page**: films with screenings in the seven-day window
+  (Stage 6), with search and the next screening shown as now. Page links
+  keep the search.
 - **Accept:** the /films target is met; every film is reachable through the
   pages.
 
@@ -396,4 +463,7 @@ Each stage is small, testable on its own, and ends with `pnpm check`,
     **the next date with screenings, with a direct link** to it;
   - going from What's on to a film or cinema page **keeps the date and the
     compatible filters**;
-  - every future screening stays reachable, months ahead included.
+  - ~~every future screening stays reachable, months ahead included~~
+    **Revised 2026-12-02:** a rolling **seven-day browsing window** (today
+    and the next six days) on every page; no calendar. Screenings further
+    ahead stay stored and become browsable as the window moves (Stage 6).

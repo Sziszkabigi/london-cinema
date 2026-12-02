@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
-import { LIMIT_FIXTURE } from "./fixtures";
-import { tomorrowInLondon } from "./helpers";
+import { LIMIT_FIXTURE, limitFixtureDate } from "./fixtures";
+import { todayInLondon, tomorrowInLondon } from "./helpers";
 
 /**
  * Stage 5: selections survive navigation (docs/plans/ui-performance.md).
@@ -284,16 +284,18 @@ test.describe("empty states keep the selections", () => {
   test("a selected cinema with nothing that day stays selected and is named", async ({
     page,
   }) => {
-    const [test01] = LIMIT_FIXTURE.cinemas; // screens only 3 days ahead
+    const [test01] = LIMIT_FIXTURE.cinemas; // screens 3 and 300 days ahead
     await page.goto(`/?date=${tomorrow}&cinema=${test01.slug}`);
     expect(query(page)).toBe(`date=${tomorrow}&cinema=${test01.slug}`);
     await expect(
       page.getByText(new RegExp(`^${test01.name} has no screenings on `)),
     ).toBeVisible();
     await expect(chip(page, test01.name)).toBeVisible();
-    // "Try <next day>" keeps the cinema.
-    await page.getByRole("link", { name: /^Try / }).click();
-    await expect(page).toHaveURL(`/?date=${dayAfter}&cinema=${test01.slug}`);
+    // "Next screenings: <date>" (its next date, 3 days ahead) keeps the
+    // cinema; there's no automatic jump.
+    const next = limitFixtureDate(todayInLondon());
+    await page.getByRole("link", { name: /^Next screenings: / }).click();
+    await expect(page).toHaveURL(`/?date=${next}&cinema=${test01.slug}`);
   });
 
   test("ways out remove one filter and keep the rest", async ({ page }) => {

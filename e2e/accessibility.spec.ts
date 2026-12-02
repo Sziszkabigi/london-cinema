@@ -1,5 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { seriousA11yViolations, tomorrowInLondon } from "./helpers";
+import {
+  londonDayFromToday,
+  seriousA11yViolations,
+  tomorrowInLondon,
+} from "./helpers";
 
 const tomorrow = tomorrowInLondon();
 
@@ -19,6 +23,7 @@ const PAGES = [
     "Cinema page, filtered (chips)",
     `/cinemas/vue-islington?date=${tomorrow}&format=imax&time=evening`,
   ],
+  ["What's on, last day of the window", `/?date=${londonDayFromToday(6)}`],
   [
     "What's on, empty with filters",
     `/?date=${tomorrow}&q=godfather&cinema=bfi-southbank&time=morning`,
@@ -58,3 +63,11 @@ for (const label of ["Area", "Cinema"]) {
     expect(await seriousA11yViolations(page, testInfo)).toEqual([]);
   });
 }
+
+test("mobile date selector at 320 px: no serious or critical violations", async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto(`/?date=${londonDayFromToday(6)}`);
+  expect(await seriousA11yViolations(page, testInfo)).toEqual([]);
+});

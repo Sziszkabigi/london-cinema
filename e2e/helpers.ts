@@ -1,14 +1,23 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page, TestInfo } from "@playwright/test";
 
-/** Tomorrow's London date: the seed always has screenings then. */
-export function tomorrowInLondon(): string {
-  const today = new Intl.DateTimeFormat("en-CA", {
+/** Today's London date ("YYYY-MM-DD"), like the server's. */
+export function todayInLondon(): string {
+  return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Europe/London",
   }).format(new Date());
-  const date = new Date(`${today}T12:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + 1);
+}
+
+/** A London date `days` after today. */
+export function londonDayFromToday(days: number): string {
+  const date = new Date(`${todayInLondon()}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
+}
+
+/** Tomorrow's London date: the seed always has screenings then. */
+export function tomorrowInLondon(): string {
+  return londonDayFromToday(1);
 }
 
 /**

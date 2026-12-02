@@ -5,6 +5,7 @@ import { FilmShowingCard } from "@/components/films/film-showing-card";
 import { Container } from "@/components/ui/container";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeading } from "@/components/ui/page-heading";
+import { browsingWindow, rangeEnd } from "@/domain/date-range";
 import { londonDateOf } from "@/domain/london-time";
 import { first, parseSearch } from "@/domain/whats-on-filters";
 import { listFilmsShowing } from "@/queries/films";
@@ -48,7 +49,12 @@ export default async function FilmsPage({ searchParams }: PageProps<"/films">) {
 async function FilmsList({ q }: { q?: string }) {
   const now = new Date();
   const today = londonDateOf(now);
-  const showings = await listFilmsShowing({ q }, now);
+  // Films showing in the seven-day browsing window (date-range.ts).
+  const showings = await listFilmsShowing(
+    { q },
+    now,
+    rangeEnd(browsingWindow(today)),
+  );
 
   return (
     <section aria-labelledby="films-heading" className="space-y-4">

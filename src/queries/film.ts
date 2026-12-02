@@ -1,15 +1,6 @@
 import "server-only";
 
-import {
-  and,
-  arrayContains,
-  asc,
-  eq,
-  gte,
-  inArray,
-  type SQL,
-  sql,
-} from "drizzle-orm";
+import { and, asc, eq, gte, lt, type SQL } from "drizzle-orm";
 import { cache } from "react";
 import {
   type FilmDetails,
@@ -17,7 +8,6 @@ import {
   type ScreeningDay,
 } from "@/domain/film-screenings";
 import type { ListingFilters } from "@/domain/listing-filters";
-import { timeOfDayHours } from "@/domain/time-of-day";
 import { getDb } from "@/db/client";
 import { films, screenings, venues } from "@/db/schema";
 import {
@@ -25,6 +15,7 @@ import {
   showtimeColumns,
   venueSummaryColumns,
 } from "./columns";
+import { selectionConditions, timeOfDayCondition } from "./conditions";
 import { freshScreenings } from "./freshness";
 
 /**
@@ -56,8 +47,8 @@ export type FilmScreeningFilters = Pick<
 
 /**
  * A film's upcoming screenings, grouped by London date, then cinema. Screenings
- * that have already started are excluded; there's no upper limit, so everything
- * the source has published is shown.
+ * that have already started are excluded, and so are those from `until` on
+ * (pages pass the end of the seven-day browsing window).
  *
  * Optional filters, with What's on's logic (OR within a filter, AND between
  * filters): any selected area, any selected cinema, the time of day (by
@@ -67,28 +58,20 @@ export async function getUpcomingScreenings(
   filmId: number,
   now: Date,
   filters: FilmScreeningFilters = { areas: [], cinemas: [] },
+  until?: Date,
 ): Promise<ScreeningDay[]> {
   const conditions: SQL[] = [
     eq(screenings.filmId, filmId),
     gte(screenings.startsAt, now),
     freshScreenings(now),
   ];
-  if (filters.areas.length > 0) {
-    conditions.push(inArray(venues.area, filters.areas));
-  }
-  if (filters.cinemas.length > 0) {
-    conditions.push(inArray(venues.slug, filters.cinemas));
-  }
-  if (filters.time) {
-    // The London hour of the start time, so BST and GMT are both right.
-    const { from, to } = timeOfDayHours(filters.time);
-    const hour = sql`extract(hour from ${screenings.startsAt} at time zone 'Europe/London')`;
-    conditions.push(sql`${hour} >= ${from}`);
-    if (to !== null) conditions.push(sql`${hour} < ${to}`);
-  }
-  if (filters.format) {
-    conditions.push(arrayContains(screenings.formats, [filters.format]));
-  }
+  // The end of the browsing window (src/domain/date-range.ts).
+  if (until) conditions.push(lt(screenings.startsAt, until));
+  // q isn't a film page filter (the title is fixed).
+  conditions.push(
+    ...selectionConditions({ ...filters, q: undefined }),
+    ...timeOfDayCondition(filters.time),
+  );
 
   const rows = await getDb()
     .select({ venue: venueSummaryColumns, showtime: showtimeColumns })

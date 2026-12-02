@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { EmptyState } from "@/components/ui/empty-state";
-import { describeDay } from "@/domain/display";
+import { describeDay, shortDate } from "@/domain/display";
 import {
   hasActiveListingFilters,
   type ListingFilters,
@@ -10,38 +10,42 @@ import {
   type EmptyStateAction,
   emptyStateActions,
 } from "@/domain/listing-links";
-import { addDays } from "@/domain/london-time";
 
 /**
- * Explains why nothing is showing, with the most useful next steps.
+ * Explains why nothing is showing, with the most useful next steps. It
+ * never jumps to another date by itself: the next date with screenings is
+ * offered as a link ("Next screenings: Wed 16 Dec").
  *
- * With filters, every way out keeps the other selections: the next day with
- * the same filters, or the same day without the time, format or search,
- * and finally "Clear filters" (which keeps only the date). Selected
- * cinemas stay selected; if none of them has screenings that day, it says
- * so by name.
+ * With filters, every way out keeps the other selections: the next date
+ * with matching screenings, or the same day without the time, format or
+ * search, and finally "Clear filters" (which keeps only the date).
+ * Selected cinemas stay selected; if none of them has screenings that day,
+ * it says so by name.
  */
 export function WhatsOnEmptyState({
   filters,
   today,
   lastDate,
+  nextDate,
   idleCinemas,
 }: {
   filters: ListingFilters;
   today: string;
   /** The last selectable date. */
   lastDate: string;
+  /** The next date with screenings matching the filters, if any. */
+  nextDate: string | null;
   /** Names of selected cinemas with no screenings that day (any time). */
   idleCinemas: string[];
 }) {
   const day = describeDay(filters.date, today);
+  const next =
+    nextDate && nextDate > filters.date && nextDate <= lastDate
+      ? nextDate
+      : null;
 
   if (hasActiveListingFilters(filters)) {
-    const actions = emptyStateActions(
-      filters,
-      { today, lastDate },
-      addDays(filters.date, 1),
-    );
+    const actions = emptyStateActions(filters, { today, lastDate }, next);
     const clear = actions.find((a) => a.kind === "clear");
     const others = actions.filter((a) => a.kind !== "clear");
     const allIdle =
@@ -52,7 +56,8 @@ export function WhatsOnEmptyState({
         <p>
           {allIdle
             ? `${listOf(idleCinemas)} ${idleCinemas.length === 1 ? "has" : "have"} no screenings on ${day.fullLabel}.`
-            : "Try a different day, or remove some filters."}
+            : `Nothing on ${shortDate(filters.date, today)} with these filters.`}{" "}
+          {!next && "No later day in the next 7 days matches them either."}
         </p>
         {others.length > 0 && (
           <ul className="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-2">
@@ -63,7 +68,7 @@ export function WhatsOnEmptyState({
                   scroll={false}
                   className="text-foreground underline decoration-line underline-offset-4 transition-colors hover:text-gold"
                 >
-                  {actionLabel(action, filters.date, today)}
+                  {actionLabel(action, next, today)}
                 </Link>
               </li>
             ))}
@@ -76,33 +81,43 @@ export function WhatsOnEmptyState({
     );
   }
 
+  const nextLink = next && (
+    <EmptyStateLink href={dateHref(filters, next, today)}>
+      {`Next screenings: ${shortDate(next, today)}`}
+    </EmptyStateLink>
+  );
+
   if (filters.date === today) {
     return (
       <EmptyState title="That's all for today">
         <p>Today&apos;s remaining screenings have started.</p>
-        <EmptyStateLink href={dateHref(filters, addDays(today, 1), today)}>
-          See tomorrow&apos;s listings
-        </EmptyStateLink>
+        {nextLink}
       </EmptyState>
     );
   }
 
   return (
-    <EmptyState title="Nothing listed for this day yet">
-      <p>Cinemas usually publish their listings a week or two ahead.</p>
-      <EmptyStateLink href="/">See what&apos;s on today</EmptyStateLink>
+    <EmptyState title={`Nothing on ${shortDate(filters.date, today)}`}>
+      <p>
+        {next
+          ? "No screenings are listed for this day."
+          : "Nothing else is listed in the next 7 days yet."}
+      </p>
+      {nextLink ?? (
+        <EmptyStateLink href="/">See what&apos;s on today</EmptyStateLink>
+      )}
     </EmptyState>
   );
 }
 
 function actionLabel(
   action: EmptyStateAction,
-  date: string,
+  next: string | null,
   today: string,
 ): string {
   switch (action.kind) {
-    case "next-day":
-      return `Try ${describeDay(addDays(date, 1), today).label}`;
+    case "next-screenings":
+      return `Next screenings: ${next ? shortDate(next, today) : ""}`;
     case "any-time":
       return "Any time of day";
     case "all-formats":

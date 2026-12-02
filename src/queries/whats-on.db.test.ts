@@ -11,9 +11,12 @@ import type { FilmListing } from "@/domain/listings";
 import { londonLocalToUtc } from "@/domain/london-time";
 import { resetDatabase } from "@/test/db";
 import { eq } from "drizzle-orm";
+import { browsingWindow, rangeEnd } from "@/domain/date-range";
 import { getUpcomingScreenings } from "./film";
+import { listFilmsShowing } from "./films";
 import {
   getListingFilterOptions,
+  getNextScreeningDate,
   getVenueDirectory,
   getVenueRegions,
   getWhatsOn,
@@ -78,6 +81,8 @@ const SCREENINGS: [string, string, string, string[], string?][] = [
   ["central-one", "alien", "13:00", [], TODAY],
   // Summer (BST): 21:30 London is 20:30 UTC, so "late" must use London time.
   ["central-one", "dune", "21:30", [], "2027-07-01"],
+  // 00:30 BST on 3 July is 23:30 UTC on 2 July: its London date is 3 July.
+  ["west-one", "paddington", "00:30", [], "2027-07-03"],
 ];
 
 async function seedFixture() {
@@ -555,5 +560,83 @@ describe("getVenueDirectory", () => {
       region: null,
     });
     expect(directory.size).toBe(VENUES.length);
+  });
+});
+
+describe("next screenings within the browsing window (London dates)", () => {
+  /** The end of the window that starts on `first` (7 London days). */
+  const until = (first: string) => rangeEnd(browsingWindow(first));
+  const next = (overrides: Partial<ListingFilters>, end = until(TODAY)) =>
+    getNextScreeningDate(filters({ date: TODAY, ...overrides }), NOW, end);
+
+  test("the next later date in the window, and nothing beyond it", async () => {
+    expect(await next({})).toBe(DAY);
+    // After 11 Jan, the next screenings are in July: outside the window.
+    expect(await next({ date: DAY })).toBeNull();
+    // With a window that reaches July, they're offered.
+    expect(await next({ date: DAY }, until("2027-06-30"))).toBe("2027-07-01");
+  });
+
+  test("the window ends at London midnight: 00:30 BST the day after is out", async () => {
+    // 00:30 BST on 3 July (23:30 UTC on 2 July) belongs to 3 July.
+    expect(londonLocalToUtc("2027-07-03", "00:30").toISOString()).toBe(
+      "2027-07-02T23:30:00.000Z",
+    );
+    const after1July = { date: "2027-07-01", areas: ["west" as const] };
+    // A window ending on 2 July (26 Jun – 2 Jul) excludes it...
+    expect(await next(after1July, until("2027-06-26"))).toBeNull();
+    // ...one ending on 3 July includes it.
+    expect(await next(after1July, until("2027-06-27"))).toBe("2027-07-03");
+  });
+
+  test("it applies the same filters as the listings", async () => {
+    expect(await next({ cinemas: ["northwest-one"] })).toBe(DAY);
+    expect(await next({ date: DAY, cinemas: ["northwest-one"] })).toBeNull();
+    expect(await next({ q: "alien" })).toBe(DAY);
+    expect(await next({ q: "nothing like this" })).toBeNull();
+    expect(await next({ format: "35mm" })).toBe(DAY);
+    expect(await next({ areas: ["west"] })).toBe(DAY);
+    // A stale venue's screenings are hidden, so they're never "next".
+    expect(await next({ cinemas: ["stale-central"] })).toBeNull();
+  });
+
+  test("time of day uses London hours across clock changes", async () => {
+    const summer = until("2027-06-30");
+    const at = (time: "morning" | "evening" | "late") =>
+      next({ date: DAY, time }, summer);
+    // 21:30 BST (20:30 UTC) is late, not evening; 00:30 BST is morning.
+    expect(await at("late")).toBe("2027-07-01");
+    expect(await at("evening")).toBeNull();
+    expect(await at("morning")).toBe("2027-07-03");
+  });
+});
+
+describe("film pages and the films list stop at the window's end", () => {
+  test("screenings beyond the window are stored but not listed", async () => {
+    const [dune] = await getDb()
+      .select({ id: films.id })
+      .from(films)
+      .where(eq(films.slug, "dune"));
+    const end = rangeEnd(browsingWindow(TODAY));
+    const days = await getUpcomingScreenings(
+      dune.id,
+      NOW,
+      { areas: [], cinemas: [] },
+      end,
+    );
+    expect(days.map((d) => d.date)).toEqual([DAY]); // not 2027-07-01
+    expect(
+      (await getUpcomingScreenings(dune.id, NOW)).map((d) => d.date),
+    ).toEqual([DAY, "2027-07-01"]);
+
+    const titles = async (until?: Date) =>
+      (await listFilmsShowing({}, NOW, until)).map((f) => f.film.slug).sort();
+    expect(await titles(end)).toEqual(["alien", "dune", "paddington"]);
+    // Paddington's 11 Jan screenings are in the window anyway; with a
+    // window that has passed them, only July remains.
+    expect(
+      (await listFilmsShowing({}, new Date("2027-06-30T12:00:00Z"), end))
+        .length,
+    ).toBe(0);
   });
 });

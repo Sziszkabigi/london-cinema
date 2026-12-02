@@ -22,10 +22,11 @@ import {
   dateHref,
   filmHref,
 } from "@/domain/listing-links";
-import { addDays, londonDateOf } from "@/domain/london-time";
-import { DATE_RANGE_DAYS } from "@/domain/whats-on-filters";
+import { browsingWindow, type DateRange, rangeEnd } from "@/domain/date-range";
+import { londonDateOf } from "@/domain/london-time";
 import {
   getListingFilterOptions,
+  getNextScreeningDate,
   getVenueRegions,
   getWhatsOn,
 } from "@/queries/whats-on";
@@ -64,8 +65,10 @@ export default async function WhatsOnPage({ searchParams }: PageProps<"/">) {
   // Untrusted URL → a valid selection; then drop cinemas that don't exist
   // or lie outside the selected areas (needs every venue's region).
   const raw = await searchParams;
+  // Selectable: the seven-day browsing window (date-range.ts).
+  const range = browsingWindow(today);
   const { filters } = reconcileSelections(
-    parseListingFilters(raw, today),
+    parseListingFilters(raw, today, range),
     await getVenueRegions(),
   );
 
@@ -84,6 +87,12 @@ export default async function WhatsOnPage({ searchParams }: PageProps<"/">) {
     getListingFilterOptions(filters, now),
     getWhatsOn(filters, now),
   ]);
+  // Only for an empty day: the next date with matching screenings, offered
+  // as a link (never an automatic jump).
+  const nextDate =
+    listings.length === 0
+      ? await getNextScreeningDate(filters, now, rangeEnd(range))
+      : null;
 
   return (
     <Container className="space-y-8 py-10 sm:py-14">
@@ -97,6 +106,7 @@ export default async function WhatsOnPage({ searchParams }: PageProps<"/">) {
         <DateSelector
           selectedDate={filters.date}
           today={today}
+          range={range}
           // Changing the date keeps every selection.
           hrefForDate={(date) => dateHref(filters, date, today)}
         />
@@ -106,8 +116,10 @@ export default async function WhatsOnPage({ searchParams }: PageProps<"/">) {
       <Results
         filters={filters}
         today={today}
+        range={range}
         options={options}
         listings={listings}
+        nextDate={nextDate}
       />
     </Container>
   );
@@ -116,13 +128,17 @@ export default async function WhatsOnPage({ searchParams }: PageProps<"/">) {
 function Results({
   filters,
   today,
+  range,
   options,
   listings,
+  nextDate,
 }: {
   filters: ListingFilters;
   today: string;
+  range: DateRange;
   options: ListingFilterOptions;
   listings: Awaited<ReturnType<typeof getWhatsOn>>;
+  nextDate: string | null;
 }) {
   const showtimeCount = listings.reduce((n, l) => n + l.showtimeCount, 0);
   const day = describeDay(filters.date, today);
@@ -164,7 +180,8 @@ function Results({
         <WhatsOnEmptyState
           filters={filters}
           today={today}
-          lastDate={addDays(today, DATE_RANGE_DAYS - 1)}
+          lastDate={range.last}
+          nextDate={nextDate}
           idleCinemas={idleCinemas}
         />
       ) : (

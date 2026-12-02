@@ -42,14 +42,16 @@ Reusable React UI components (screening lists, film cards, filters, ...).
     no partly covered link is left too small to hit (WCAG 2.5.8) and a
     click outside only closes the menu.
   - `HiddenFilterInputs`: carries the other filters through a no-JS submit.
-  - `DateSelector({ selectedDate, today, hrefForDate })`: generic, used by
-    What's on and cinema pages.
-    - Mobile: all days in a scrolling row (`DateScroller` keeps the selected
-      day in view).
-    - Desktop: 7 days, plus the selected later day if any, plus
-      `CalendarButton` (the native date picker).
-    - `CalendarButton` is a Client Component, so it receives a ready-made
-      `{ date → href }` map rather than a function.
+  - `DateSelector({ selectedDate, today, range, hrefForDate })`: generic,
+    used by What's on and cinema pages. The seven days of the browsing
+    window (`src/domain/date-range.ts`) as plain links that keep the
+    page's selections; nothing else, so it works the same without
+    JavaScript.
+    - Mobile: a scrolling row (`DateScroller` keeps the selected day in
+      view).
+    - Desktop: the seven days in one row.
+    - No calendar, by product decision; the plan's Stage 6 describes how
+      to add one.
   - `ShowtimeList`: a row of showtime buttons; a shared note is shown once.
   - `FilmListingCard`: `variant="venue"` on a cinema's page, which leaves
     out the cinema name and uses a smaller poster.

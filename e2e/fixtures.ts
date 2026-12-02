@@ -8,6 +8,11 @@
  * one day (three days ahead), so other tests, which use tomorrow and the
  * seed's Central cinemas, never see them in their results or filter lists.
  *
+ * **Beyond-the-window fixture:** one more screening of the test film at the
+ * first test cinema, 300 days ahead (`FAR_FIXTURE`). It's stored like any
+ * other, but outside the seven-day browsing window, so pages must never
+ * offer it: not as a date, a listing or a "Next screenings" link (Stage 6).
+ *
  * Rows are marked like seed data (`origin` and `source` = "seed"), which
  * the e2e database's guard requires and which exempts them from the
  * freshness rule. Slugs start with `e2e-` so they're easy to recognise.
@@ -27,6 +32,14 @@ export const LIMIT_FIXTURE = {
   }),
 } as const;
 
+/** One screening far ahead, outside the browsing window. */
+export const FAR_FIXTURE = { dayOffset: 300, time: "19:30" } as const;
+
+/** The London date of the far screening. */
+export function farFixtureDate(today: string): string {
+  return addDays(today, FAR_FIXTURE.dayOffset);
+}
+
 /** The London date (YYYY-MM-DD) the fixture's screenings are on. */
 export function limitFixtureDate(today: string): string {
   return addDays(today, LIMIT_FIXTURE.dayOffset);
@@ -40,12 +53,14 @@ export async function addLimitFixture(sql: Sql, today: string) {
       insert into films (slug, title, identity_key, kind, origin)
       values (${film.slug}, ${film.title}, ${titleKey(film.title)}, 'film', 'seed')
       returning id`;
+    let firstVenueId: number | undefined;
     for (const cinema of LIMIT_FIXTURE.cinemas) {
       const [{ id: venueId }] = await tx<{ id: number }[]>`
         insert into venues (slug, name, area, neighbourhood, address, origin)
         values (${cinema.slug}, ${cinema.name}, ${LIMIT_FIXTURE.area},
                 'Testville', '1 Test Street, London', 'seed')
         returning id`;
+      firstVenueId ??= venueId;
       await tx`
         insert into venue_sources (venue_id, source, source_ref)
         values (${venueId}, 'seed', ${cinema.slug})`;
@@ -57,8 +72,17 @@ export async function addLimitFixture(sql: Sql, today: string) {
                 'seed', ${sourceRef},
                 ${`https://example.com/book?screening=${encodeURIComponent(sourceRef)}`})`;
     }
+    // The far screening (date-range fixture), at the first test cinema.
+    const far = farFixtureDate(today);
+    const farRef = `${LIMIT_FIXTURE.cinemas[0].slug}/${film.slug}/${far}T${FAR_FIXTURE.time}`;
+    await tx`
+      insert into screenings (venue_id, film_id, starts_at, source, source_ref, booking_url)
+      values (${firstVenueId!}, ${filmId},
+              ${londonLocalToUtc(far, FAR_FIXTURE.time).toISOString()}::timestamptz,
+              'seed', ${farRef},
+              ${`https://example.com/book?screening=${encodeURIComponent(farRef)}`})`;
   });
   console.log(
-    `✓ e2e fixture: ${LIMIT_FIXTURE.cinemas.length} test cinemas (${LIMIT_FIXTURE.area}) on ${date}`,
+    `✓ e2e fixture: ${LIMIT_FIXTURE.cinemas.length} test cinemas (${LIMIT_FIXTURE.area}) on ${date}, one screening on ${farFixtureDate(today)}`,
   );
 }

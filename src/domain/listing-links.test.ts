@@ -216,21 +216,23 @@ describe("filterChips", () => {
 });
 
 describe("emptyStateActions", () => {
-  const range = { today, lastDate: "2026-12-15" };
+  // The browsing window: today (2 Dec) to 8 Dec.
+  const range = { today, lastDate: "2026-12-08" };
 
-  it("offers the next day and each removable filter, keeping the rest", () => {
-    const actions = emptyStateActions(full, range, "2026-12-04");
+  it("offers the next date with screenings and each removable filter, keeping the rest", () => {
+    const actions = emptyStateActions(full, range, "2026-12-06");
     expect(actions.map((a) => a.kind)).toEqual([
-      "next-day",
+      "next-screenings",
       "any-time",
       "all-formats",
       "clear-search",
       "clear",
     ]);
     const byKind = Object.fromEntries(actions.map((a) => [a.kind, a.href]));
-    expect(parse(byKind["next-day"])).toEqual({
+    // A link, never an automatic jump; every selection kept.
+    expect(parse(byKind["next-screenings"])).toEqual({
       ...full,
-      date: "2026-12-04",
+      date: "2026-12-06",
       page: undefined,
     });
     expect(parse(byKind["any-time"]).time).toBeUndefined();
@@ -241,13 +243,20 @@ describe("emptyStateActions", () => {
     expect(byKind.clear).toBe(`/?date=${tomorrow}`);
   });
 
-  it("leaves out the next day beyond the selectable range", () => {
-    const actions = emptyStateActions(
-      { date: "2026-12-15", areas: ["north"], cinemas: [] },
-      range,
-      "2026-12-16",
+  it("no next-screenings link without a later date in the window", () => {
+    const f: ListingFilters = { date: tomorrow, areas: ["north"], cinemas: [] };
+    for (const next of [null, "2026-12-09", "2027-12-08", tomorrow, today]) {
+      expect(emptyStateActions(f, range, next).map((a) => a.kind)).toEqual([
+        "clear",
+      ]);
+    }
+  });
+
+  it("the window's last day is still offered", () => {
+    const f: ListingFilters = { date: tomorrow, areas: ["north"], cinemas: [] };
+    expect(emptyStateActions(f, range, "2026-12-08")[0].href).toBe(
+      "/?date=2026-12-08&area=north",
     );
-    expect(actions.map((a) => a.kind)).toEqual(["clear"]);
   });
 });
 

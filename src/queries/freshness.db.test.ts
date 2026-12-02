@@ -3,10 +3,14 @@ import { closeDb, getDb } from "@/db/client";
 import { films, screenings, venueSources, venues } from "@/db/schema";
 import { londonDateOf } from "@/domain/london-time";
 import { resetDatabase } from "@/test/db";
-import { getNextScreeningAt, hasFreshListings } from "./cinemas";
+import { hasFreshListings } from "./cinemas";
 import { getUpcomingScreenings } from "./film";
 import { listFilmsShowing } from "./films";
-import { getListingFilterOptions, getWhatsOn } from "./whats-on";
+import {
+  getListingFilterOptions,
+  getNextScreeningDate,
+  getWhatsOn,
+} from "./whats-on";
 
 const NOW = new Date("2027-01-10T12:00:00Z");
 const DAY = 86_400_000;
@@ -106,9 +110,16 @@ describe("the staleness rule in every public query", () => {
     expect(await getUpcomingScreenings(never.filmId, NOW)).toEqual([]);
     expect(await getUpcomingScreenings(seed.filmId, NOW)).toHaveLength(1);
 
-    // Cinema pages: next screening and the "temporarily unavailable" state
-    expect(await getNextScreeningAt(fresh.venueId, NOW, NOW)).toEqual(STARTS);
-    expect(await getNextScreeningAt(stale.venueId, NOW, NOW)).toBeNull();
+    // Empty days: the next date with screenings ignores stale venues.
+    const yesterday = { date: "2027-01-09", areas: [], cinemas: [] };
+    const weekAhead = new Date(NOW.getTime() + 7 * DAY);
+    const next = (slug: string) =>
+      getNextScreeningDate({ ...yesterday, cinemas: [slug] }, NOW, weekAhead);
+    expect(await next("fresh")).toBe(date);
+    expect(await next("stale")).toBeNull();
+    expect(await next("never")).toBeNull();
+
+    // Cinema pages: the "temporarily unavailable" state
     expect(await hasFreshListings(fresh.venueId, NOW)).toBe(true);
     expect(await hasFreshListings(stale.venueId, NOW)).toBe(false);
     expect(await hasFreshListings(never.venueId, NOW)).toBe(false);

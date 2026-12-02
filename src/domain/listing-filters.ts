@@ -26,6 +26,7 @@
  *   Every combination therefore has exactly one URL.
  * - **Time and Format** stay single-select, parsed exactly as before.
  */
+import type { DateRange } from "./date-range";
 import { isRegionId, REGION_IDS, type RegionId } from "./regions";
 import { isSlug } from "./slug";
 import { isTimeOfDay, type TimeOfDay } from "./time-of-day";
@@ -119,12 +120,17 @@ export function parsePage(value: string | undefined): number | undefined {
   return page >= 2 && page <= MAX_PAGE ? page : undefined;
 }
 
+/**
+ * Untrusted URL parameters → valid filters. The date must lie within
+ * `range` (default: the seven-day browsing window).
+ */
 export function parseListingFilters(
   raw: RawSearchParams,
   today: string,
+  range?: DateRange,
 ): ListingFilters {
   const filters: ListingFilters = {
-    date: parseDate(first(raw.date), today),
+    date: parseDate(first(raw.date), today, range),
     areas: normaliseAreas(all(raw.area)),
     cinemas: normaliseCinemas(all(raw.cinema)),
   };

@@ -25,9 +25,9 @@ import {
   filterChips,
   whatsOnHref,
 } from "@/domain/listing-links";
-import { addDays, londonDateOf } from "@/domain/london-time";
+import { browsingWindow, rangeEnd } from "@/domain/date-range";
+import { londonDateOf } from "@/domain/london-time";
 import { isSlug } from "@/domain/slug";
-import { DATE_RANGE_DAYS } from "@/domain/whats-on-filters";
 import { getFilmBySlug, getUpcomingScreenings } from "@/queries/film";
 import { getVenueDirectory, getVenueRegions } from "@/queries/whats-on";
 
@@ -87,8 +87,11 @@ export default async function FilmPage({
   // exist or lie outside the selected areas are dropped.
   const raw = await searchParams;
   const path = `/films/${film.slug}`;
+  // The seven-day browsing window (date-range.ts): the dates this page
+  // accepts and the screenings it lists.
+  const range = browsingWindow(today);
   const { filters: reconciled } = reconcileSelections(
-    parseListingFilters(raw, today),
+    parseListingFilters(raw, today, range),
     await getVenueRegions(),
   );
   const filters = filmPageFilters(reconciled);
@@ -133,6 +136,8 @@ export default async function FilmPage({
           filters={filters}
           path={path}
           today={today}
+          lastDate={range.last}
+          until={rangeEnd(range)}
           now={now}
         />
       </article>
@@ -146,6 +151,8 @@ async function Screenings({
   filters,
   path,
   today,
+  lastDate,
+  until,
   now,
 }: {
   filmId: number;
@@ -153,10 +160,14 @@ async function Screenings({
   filters: ListingFilters;
   path: string;
   today: string;
+  /** The last selectable date on What's on. */
+  lastDate: string;
+  /** The end of the browsing window: later screenings aren't listed. */
+  until: Date;
   now: Date;
 }) {
   const [days, directory] = await Promise.all([
-    getUpcomingScreenings(filmId, now, filters),
+    getUpcomingScreenings(filmId, now, filters, until),
     getVenueDirectory(),
   ]);
   const filtered = hasActiveListingFilters(filters);
@@ -168,7 +179,6 @@ async function Screenings({
     regionOf: new Map([...directory].map(([slug, v]) => [slug, v.region])),
   });
   const showAllHref = clearFiltersHref(filters, today, path);
-  const lastWhatsOnDate = addDays(today, DATE_RANGE_DAYS - 1);
   const cinemaCount = new Set(
     days.flatMap((d) => d.venues.map((v) => v.venue.slug)),
   ).size;
@@ -177,7 +187,7 @@ async function Screenings({
     <section aria-labelledby="screenings-heading" className="space-y-6">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-line pb-3">
         <h2 id="screenings-heading" className="font-display text-2xl">
-          Upcoming screenings
+          Screenings in the next 7 days
         </h2>
         {days.length > 0 && (
           <p className="text-sm text-muted">
@@ -196,7 +206,8 @@ async function Screenings({
       {days.length === 0 && filtered ? (
         <EmptyState title="No screenings match your filters">
           <p>
-            {filmTitle} has no upcoming screenings with the selected filters.
+            {filmTitle} has no screenings in the next 7 days with the selected
+            filters.
           </p>
           <Link
             href={showAllHref}
@@ -207,10 +218,10 @@ async function Screenings({
           </Link>
         </EmptyState>
       ) : days.length === 0 ? (
-        <EmptyState title="No upcoming screenings">
+        <EmptyState title="Not showing in the next 7 days">
           <p>
-            {filmTitle} isn&apos;t currently showing at any of the cinemas we
-            list.
+            {filmTitle} has no screenings at the cinemas we list in the next 7
+            days.
           </p>
           <Link
             href="/"
@@ -239,7 +250,7 @@ async function Screenings({
                         </span>
                       )}
                     </h3>
-                    {day.date <= lastWhatsOnDate && (
+                    {day.date <= lastDate && (
                       <Link
                         // What's on that day, with the same selections.
                         href={dateHref(filters, day.date, today)}

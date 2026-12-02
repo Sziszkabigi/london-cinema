@@ -1,6 +1,15 @@
 import "server-only";
 
-import { and, asc, countDistinct, eq, gte, ilike, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  countDistinct,
+  eq,
+  gte,
+  ilike,
+  lt,
+  type SQL,
+} from "drizzle-orm";
 import { type FilmShowing, mergeFilmShowings } from "@/domain/films-list";
 import { getDb } from "@/db/client";
 import { films, screenings, venues } from "@/db/schema";
@@ -9,17 +18,21 @@ import { escapeLikePattern } from "./escape-like";
 import { freshScreenings } from "./freshness";
 
 /**
- * Every film with upcoming screenings (optionally matching a title search),
- * with how many cinemas show it and its next screening. Sorted by title.
+ * Every film with upcoming screenings before `until` (the end of the
+ * browsing window; no limit when omitted), optionally matching a title
+ * search, with how many cinemas show it and its next screening. Sorted by
+ * title.
  */
 export async function listFilmsShowing(
   { q }: { q?: string },
   now: Date,
+  until?: Date,
 ): Promise<FilmShowing[]> {
   const conditions: SQL[] = [
     gte(screenings.startsAt, now),
     freshScreenings(now),
   ];
+  if (until) conditions.push(lt(screenings.startsAt, until));
   if (q) conditions.push(ilike(films.title, `%${escapeLikePattern(q)}%`));
   const where = and(...conditions);
   const db = getDb();

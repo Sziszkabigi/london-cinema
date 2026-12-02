@@ -49,6 +49,18 @@ const fullDate = new Intl.DateTimeFormat("en-GB", {
 
 const asUtcDate = (isoDate: string) => new Date(`${isoDate}T00:00:00Z`);
 
+/**
+ * Whether a date needs its year to be unambiguous: it's in another year
+ * than today and beyond the next two weeks (so a row of dates crossing New
+ * Year stays short). "Wed 8 Dec" in December 2026 is next week; 8 December
+ * 2027 is written "Wed 8 Dec 2027".
+ */
+export function needsYear(date: string, today: string): boolean {
+  return date.slice(0, 4) !== today.slice(0, 4) && date > addDays(today, 13);
+}
+
+const year = (date: string) => date.slice(0, 4);
+
 export type DayOption = {
   /** "YYYY-MM-DD" */
   date: string;
@@ -60,24 +72,38 @@ export type DayOption = {
   fullLabel: string;
 };
 
-/** The days offered by the date selector, starting today. */
+/**
+ * A short date: "Wed 16 Dec" (for "Next screenings: Wed 16 Dec"), with the
+ * year when it's needed ("Wed 8 Dec 2027").
+ */
+export function shortDate(date: string, today: string): string {
+  const instant = asUtcDate(date);
+  const text = `${weekdayShort.format(instant)} ${dayMonth.format(instant)}`;
+  return needsYear(date, today) ? `${text} ${year(date)}` : text;
+}
+
+/** One day as a date pill shows it ("Today", "Tomorrow", "Fri" + "4 Dec"). */
+export function dayOption(date: string, today: string): DayOption {
+  const instant = asUtcDate(date);
+  const label =
+    date === today
+      ? "Today"
+      : date === addDays(today, 1)
+        ? "Tomorrow"
+        : weekdayShort.format(instant);
+  const withYear = needsYear(date, today);
+  return {
+    date,
+    label,
+    dayMonth: `${dayMonth.format(instant)}${withYear ? ` ${year(date)}` : ""}`,
+    fullLabel: `${fullDate.format(instant)}${withYear ? ` ${year(date)}` : ""}`,
+  };
+}
+
 export function dayOptions(today: string, count: number): DayOption[] {
-  return Array.from({ length: count }, (_, offset) => {
-    const date = addDays(today, offset);
-    const instant = asUtcDate(date);
-    const label =
-      offset === 0
-        ? "Today"
-        : offset === 1
-          ? "Tomorrow"
-          : weekdayShort.format(instant);
-    return {
-      date,
-      label,
-      dayMonth: dayMonth.format(instant),
-      fullLabel: fullDate.format(instant),
-    };
-  });
+  return Array.from({ length: count }, (_, offset) =>
+    dayOption(addDays(today, offset), today),
+  );
 }
 
 /**
@@ -88,7 +114,7 @@ export function describeDay(
   date: string,
   today: string,
 ): { label: string; fullLabel: string } {
-  const fullLabel = fullDate.format(asUtcDate(date));
+  const fullLabel = `${fullDate.format(asUtcDate(date))}${needsYear(date, today) ? ` ${year(date)}` : ""}`;
   if (date === today) return { label: "Today", fullLabel };
   if (date === addDays(today, 1)) return { label: "Tomorrow", fullLabel };
   return { label: fullLabel, fullLabel };

@@ -1,63 +1,56 @@
-import { dayOptions } from "@/domain/display";
-import {
-  DATE_RANGE_DAYS,
-  DATE_SELECTOR_VISIBLE_DAYS,
-} from "@/domain/whats-on-filters";
-import { CalendarButton } from "./calendar-button";
+import { type DateRange, datesIn } from "@/domain/date-range";
+import { dayOption } from "@/domain/display";
 import { DatePill } from "./date-pill";
 import { DateScroller } from "./date-scroller";
 
 /**
- * The date selector, used on any page with a date (What's on, cinema pages).
- * `hrefForDate` decides where each day links to, e.g. keeping What's on
- * filters, or staying on a cinema's page.
+ * The date selector, used on any page with dates (What's on, cinema pages):
+ * every day of `range`, the seven-day browsing window (today and the next
+ * six days, src/domain/date-range.ts), as plain links. `hrefForDate`
+ * decides where each day links to, keeping the page's selections
+ * (src/domain/listing-links.ts).
  *
- * - Phones and tablets: all selectable days in a sideways-scrolling row that keeps the
- *   selected day in view.
- * - Desktop (lg and up): the next 7 days plus a "More dates" calendar button.
- *   A selected day beyond the first 7 appears as an extra pill, so the
- *   selected date is always visible.
+ * - Phones and tablets: a sideways-scrolling row that keeps the selected
+ *   day in view.
+ * - Desktop (lg and up): the seven days in one row.
+ * - Without JavaScript: the same links; nothing else is needed.
  *
  * Both layouts are rendered, and CSS shows one. `display: none` content is
  * also hidden from screen readers, so nothing is announced twice.
+ *
+ * A calendar for later dates would be added here if users ask for one:
+ * a wider `range`, plus a "More dates" control (see the plan, Stage 6).
  */
 export function DateSelector({
   selectedDate,
   today,
+  range,
   hrefForDate,
 }: {
   selectedDate: string;
   today: string;
+  range: DateRange;
   hrefForDate: (date: string) => string;
 }) {
-  const days = dayOptions(today, DATE_RANGE_DAYS);
-  const hrefs = Object.fromEntries(
-    days.map((day) => [day.date, hrefForDate(day.date)]),
-  );
-  const pill = (day: (typeof days)[number]) => (
-    <DatePill
-      day={day}
-      href={hrefs[day.date]}
-      isSelected={day.date === selectedDate}
-    />
-  );
-
-  const firstWeek = days.slice(0, DATE_SELECTOR_VISIBLE_DAYS);
-  const selectedLater = days
-    .slice(DATE_SELECTOR_VISIBLE_DAYS)
-    .find((day) => day.date === selectedDate);
+  const pills = datesIn(range).map((date) => ({
+    date,
+    pill: (
+      <DatePill
+        day={dayOption(date, today)}
+        href={hrefForDate(date)}
+        isSelected={date === selectedDate}
+      />
+    ),
+  }));
 
   return (
     <nav aria-label="Choose a date">
-      {/* Mobile */}
-      {/* Phones and tablets (below lg): a swipeable row. The desktop row
-          (7 days + an extra selected day + "More dates") needs ~900px, so
-          from md it would overflow on tablets. */}
+      {/* Phones and tablets (below lg): a swipeable row. */}
       <div className="lg:hidden">
         <DateScroller selectedDate={selectedDate}>
-          {days.map((day) => (
-            <li key={day.date} className="snap-start">
-              {pill(day)}
+          {pills.map(({ date, pill }) => (
+            <li key={date} className="snap-start">
+              {pill}
             </li>
           ))}
         </DateScroller>
@@ -65,25 +58,9 @@ export function DateSelector({
 
       {/* Desktop */}
       <ul className="hidden items-stretch gap-2 lg:flex">
-        {firstWeek.map((day) => (
-          <li key={day.date}>{pill(day)}</li>
+        {pills.map(({ date, pill }) => (
+          <li key={date}>{pill}</li>
         ))}
-        {selectedLater && (
-          <li className="flex items-stretch gap-2">
-            <span aria-hidden className="self-center text-muted">
-              …
-            </span>
-            {pill(selectedLater)}
-          </li>
-        )}
-        <li className="ml-auto">
-          <CalendarButton
-            selectedDate={selectedDate}
-            hrefs={hrefs}
-            min={days[0].date}
-            max={days[days.length - 1].date}
-          />
-        </li>
       </ul>
     </nav>
   );

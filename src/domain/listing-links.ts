@@ -228,26 +228,31 @@ export function clearFiltersHref(
 // ---------------------------------------------------------------------------
 
 export type EmptyStateAction = {
-  kind: "next-day" | "any-time" | "all-formats" | "clear-search" | "clear";
+  kind:
+    "next-screenings" | "any-time" | "all-formats" | "clear-search" | "clear";
   href: string;
 };
 
 /**
  * Ways out of an empty, filtered What's on day, most specific first. Each
  * keeps every other selection:
- * - the next day, with the same selections (if it's selectable);
+ * - the next date with matching screenings (`nextDate`, from the database;
+ *   never an automatic jump, always a link), if there is one in range;
  * - without the time of day, the format or the search (when set);
  * - without any filter (keeping the date).
  */
 export function emptyStateActions(
   filters: ListingFilters,
   { today, lastDate }: { today: string; lastDate: string },
-  nextDate: string,
+  nextDate: string | null,
 ): EmptyStateAction[] {
   const base = firstPage(filters);
   const actions: EmptyStateAction[] = [];
-  if (nextDate <= lastDate) {
-    actions.push({ kind: "next-day", href: dateHref(base, nextDate, today) });
+  if (nextDate && nextDate > filters.date && nextDate <= lastDate) {
+    actions.push({
+      kind: "next-screenings",
+      href: dateHref(base, nextDate, today),
+    });
   }
   if (filters.time) {
     actions.push({

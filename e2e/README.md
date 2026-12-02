@@ -10,8 +10,10 @@ Browser tests with Playwright and axe: `pnpm test:e2e`.
   fills it with the deterministic development seed, then adds the extra
   test-only data in `fixtures.ts`: 21 test cinemas in South West with one
   screening each, three days ahead, for the 20-cinema limit (the seed has
-  only 7 cinemas). Other tests use tomorrow and the seed's Central cinemas,
-  so they never see the fixture in results or filter lists. Your app database
+  only 7 cinemas), plus one screening 300 days ahead, which is outside the seven-day browsing
+  window and must never be offered (Stage 6). Other tests use tomorrow and the seed's
+  Central cinemas, so they never see the fixture in results or filter
+  lists. Your app database
   (with real cinema data) and your `pnpm dev` server are never touched.
 - **Server:** a production build on port 3100 (`playwright.config.ts`),
   started and stopped by Playwright.
@@ -30,6 +32,11 @@ Specs:
   parameters.
 - `keyboard-and-layout.spec.ts`: visible focus, navigation, no horizontal
   overflow at 320/375/768/1280 px.
+- `dates.spec.ts`: the seven-day browsing window (Stage 6): today by
+  default, exactly seven days, filters kept, boundaries (today + 6 yes,
+  today + 7 no), empty days suggesting only dates in the window, a stored
+  screening 300 days ahead that must never appear; film pages, films list,
+  desktop, mobile, keyboard and without JavaScript.
 - `navigation.spec.ts`: selections survive navigation (Stage 5): date,
   search, film and cinema links, chips, empty states, back/forward,
   canonical and old URLs; desktop, mobile and without JavaScript.

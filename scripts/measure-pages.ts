@@ -7,8 +7,8 @@
  *   pnpm measure --json docs/plans/measurements/x.json   also save the results
  *   pnpm measure --compare docs/plans/measurements/baseline.json
  *   pnpm measure --reachability               crawl the site and check that
- *                                             every future screening's
- *                                             booking link is reachable
+ *                                             every screening's booking link
+ *                                             in the 7-day window is reachable
  *   --base http://localhost:3001              the server to measure (default)
  *   --runs 3                                  timed requests per page (median)
  *
@@ -20,6 +20,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { sql } from "drizzle-orm";
 import { closeDb, getDb } from "@/db/client";
+import { BROWSING_DAYS } from "@/domain/date-range";
 import {
   crawlablePath,
   extractHrefs,
@@ -87,6 +88,15 @@ const VISIBLE = sql.raw(`(s.source = 'seed' or exists (
   where vs.venue_id = s.venue_id and vs.source = s.source
     and vs.last_complete_sync_at >= now() - interval '3 days'))`);
 
+/**
+ * Screenings in the seven-day browsing window (src/domain/date-range.ts):
+ * before London midnight after today + 6. The UI offers nothing later, so
+ * worst cases and the reachability target are measured within it.
+ */
+const IN_WINDOW = sql.raw(
+  `(s.starts_at < (((now() at time zone 'Europe/London')::date + ${BROWSING_DAYS})::timestamp at time zone 'Europe/London'))`,
+);
+
 async function rows<T>(query: ReturnType<typeof sql>): Promise<T[]> {
   return (await getDb().execute(query)) as unknown as T[];
 }
@@ -98,16 +108,16 @@ async function pagesToMeasure(): Promise<{ label: string; path: string }[]> {
   );
   const [busiestDay] = await rows<{ day: string }>(sql`
     select to_char((s.starts_at at time zone 'Europe/London')::date, 'YYYY-MM-DD') as day
-    from screenings s where s.starts_at >= now() and ${VISIBLE}
+    from screenings s where s.starts_at >= now() and ${VISIBLE} and ${IN_WINDOW}
     group by 1 order by count(*) desc, 1 limit 1`);
   const [busiestFilm] = await rows<{ slug: string; day: string }>(sql`
     select f.slug, to_char((s.starts_at at time zone 'Europe/London')::date, 'YYYY-MM-DD') as day
     from screenings s join films f on f.id = s.film_id
-    where s.starts_at >= now() and ${VISIBLE}
+    where s.starts_at >= now() and ${VISIBLE} and ${IN_WINDOW}
     group by 1, 2 order by count(*) desc, 1 limit 1`);
   const [smallFilm] = await rows<{ slug: string }>(sql`
     select f.slug from screenings s join films f on f.id = s.film_id
-    where s.starts_at >= now() and ${VISIBLE}
+    where s.starts_at >= now() and ${VISIBLE} and ${IN_WINDOW}
     group by 1 having count(*) between 20 and 40 order by 1 limit 1`);
   const [busiestCinema] = await rows<{ slug: string }>(sql`
     select v.slug from screenings s join venues v on v.id = s.venue_id
@@ -232,8 +242,8 @@ function printReport(report: Report, previous?: Report) {
 
 /**
  * Crawls the site from its entry pages, following only content and paging
- * links, and checks that every bookable future screening's booking link is
- * found somewhere.
+ * links, and checks that every bookable screening in the seven-day browsing
+ * window has its booking link found somewhere.
  */
 async function reachability(base: string) {
   const expected = new Set(
@@ -242,7 +252,9 @@ async function reachability(base: string) {
         select distinct s.booking_url as url from screenings s
         where s.booking_url is not null and not s.sold_out
           -- not starting during the crawl
-          and s.starts_at >= now() + interval '1 hour' and ${VISIBLE}`)
+          and s.starts_at >= now() + interval '1 hour' and ${VISIBLE}
+          -- the browsing window: the UI offers nothing later
+          and ${IN_WINDOW}`)
     ).map((r) => r.url),
   );
 

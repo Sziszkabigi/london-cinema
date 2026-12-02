@@ -2,20 +2,7 @@
 // so database code can never end up in the browser bundle.
 import "server-only";
 
-import {
-  and,
-  arrayContains,
-  asc,
-  count,
-  eq,
-  gte,
-  ilike,
-  inArray,
-  lt,
-  or,
-  type SQL,
-  sql,
-} from "drizzle-orm";
+import { and, asc, count, eq, gte, lt, type SQL, sql } from "drizzle-orm";
 import { cache } from "react";
 import { formatLabel } from "@/domain/formats";
 import type {
@@ -30,6 +17,7 @@ import {
   type RegionId,
   regionLabel,
 } from "@/domain/regions";
+import { addDays, londonDateOf, londonLocalToUtc } from "@/domain/london-time";
 import { screeningWindow } from "@/domain/time-of-day";
 import { getDb } from "@/db/client";
 import { films, screenings, venues } from "@/db/schema";
@@ -38,7 +26,7 @@ import {
   showtimeColumns,
   venueSummaryColumns,
 } from "./columns";
-import { escapeLikePattern } from "./escape-like";
+import { selectionConditions, timeOfDayCondition } from "./conditions";
 import { freshScreenings } from "./freshness";
 
 /**
@@ -79,26 +67,7 @@ export async function getWhatsOn(
     lt(screenings.startsAt, window.to),
     freshScreenings(now),
   ];
-  // Search matches the film title OR the cinema name: "dune" finds the film
-  // everywhere, "prince charles" finds everything at that cinema.
-  if (filters.q) {
-    const pattern = `%${escapeLikePattern(filters.q)}%`;
-    const matches = or(
-      ilike(films.title, pattern),
-      ilike(venues.name, pattern),
-    );
-    if (matches) conditions.push(matches);
-  }
-  if (filters.areas.length > 0) {
-    conditions.push(inArray(venues.area, filters.areas));
-  }
-  if (filters.cinemas.length > 0) {
-    conditions.push(inArray(venues.slug, filters.cinemas));
-  }
-  // formats @> '{imax}': the screening's formats array contains this format.
-  if (filters.format) {
-    conditions.push(arrayContains(screenings.formats, [filters.format]));
-  }
+  conditions.push(...selectionConditions(filters));
 
   // One query: each row is one screening with its film and venue. Selecting
   // nested objects makes Drizzle return them in the ShowtimeRow shape.
@@ -241,4 +210,38 @@ export async function getListingFilterOptions(
       .map((id) => ({ id, label: formatLabel(id) }))
       .sort((a, b) => byName.compare(a.label, b.label)),
   };
+}
+
+/**
+ * The first London date after `date` with a visible screening matching the
+ * filters (areas, cinemas, search, format, and the time of day on any day),
+ * before `until` (the end of the browsing window), or null if there's
+ * none: the "Next screenings" link of an empty day. One query: the first
+ * matching screening in start-time order (indexed).
+ */
+export async function getNextScreeningDate(
+  filters: ListingFilters,
+  now: Date,
+  until: Date,
+): Promise<string | null> {
+  // From the start of the next London day (or now, if that's later).
+  const nextDay = londonLocalToUtc(addDays(filters.date, 1), "00:00");
+  const from = nextDay > now ? nextDay : now;
+  const [row] = await getDb()
+    .select({ startsAt: screenings.startsAt })
+    .from(screenings)
+    .innerJoin(films, eq(films.id, screenings.filmId))
+    .innerJoin(venues, eq(venues.id, screenings.venueId))
+    .where(
+      and(
+        gte(screenings.startsAt, from),
+        lt(screenings.startsAt, until),
+        freshScreenings(now),
+        ...selectionConditions(filters),
+        ...timeOfDayCondition(filters.time),
+      ),
+    )
+    .orderBy(asc(screenings.startsAt))
+    .limit(1);
+  return row ? londonDateOf(row.startsAt) : null;
 }

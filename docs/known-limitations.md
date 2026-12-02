@@ -85,5 +85,7 @@ grouped by the phase expected to address them.
   value per filter keeps URLs and logic simple.
 - **Without JavaScript**, the mobile filter panel can't be opened (search
   and dates still work). Desktop filters work without JavaScript.
-- **Desktop shows 7 days** plus a "More dates" calendar. Tablets and phones
-  use the swipeable 14-day row.
+- **Dates: a seven-day window** (today and the next six days) on every
+  page, by product decision (2026-12-02). There's no calendar; screenings
+  further ahead are stored but can't be browsed until they're within seven
+  days. A calendar can be added later (plan, Stage 6).

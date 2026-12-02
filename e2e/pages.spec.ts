@@ -48,7 +48,7 @@ test.describe("pages render with seed data", () => {
       page.getByRole("heading", { level: 1, name: "Dune: Part Two" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Upcoming screenings" }),
+      page.getByRole("heading", { name: "Screenings in the next 7 days" }),
     ).toBeVisible();
     await expect(
       page.getByRole("link", { name: "Vue Islington" }).first(),
