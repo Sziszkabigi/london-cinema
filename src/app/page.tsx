@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { DateSelector } from "@/components/listings/date-selector";
 import { FilmListingCard } from "@/components/listings/film-listing-card";
 import { FilterBar } from "@/components/listings/filter-bar";
@@ -9,12 +10,15 @@ import { PageHeading } from "@/components/ui/page-heading";
 import { describeDay } from "@/domain/display";
 import { londonDateOf } from "@/domain/london-time";
 import {
+  all,
   hasActiveListingFilters,
   type ListingFilters,
   listingFiltersHref,
   parseListingFilters,
   reconcileSelections,
 } from "@/domain/listing-filters";
+import { trackingParams, withTrackingParams } from "@/domain/tracking-params";
+import type { RawSearchParams } from "@/domain/whats-on-filters";
 import {
   getListingFilterOptions,
   getVenueRegions,
@@ -50,10 +54,23 @@ export default async function WhatsOnPage({ searchParams }: PageProps<"/">) {
   const today = londonDateOf(now);
   // Untrusted URL → a valid selection; then drop cinemas that don't exist
   // or lie outside the selected areas (needs every venue's region).
+  const raw = await searchParams;
   const { filters } = reconcileSelections(
-    parseListingFilters(await searchParams, today),
+    parseListingFilters(raw, today),
     await getVenueRegions(),
   );
+
+  // One URL per result set: anything else (a form submitted without
+  // JavaScript, reordered or duplicate parameters, invalid or incompatible
+  // values, today's date written out) redirects to the canonical URL.
+  // Standard UTM parameters are kept, after the filters (they never affect
+  // the filters, and the canonical URL itself never includes them).
+  // Loop-free: the target parses back to the same filters and parameters.
+  const target = withTrackingParams(
+    listingFiltersHref(filters, today),
+    trackingParams(raw),
+  );
+  if (requestedHref(raw) !== target) redirect(target);
 
   return (
     <Container className="space-y-8 py-10 sm:py-14">
@@ -78,6 +95,16 @@ export default async function WhatsOnPage({ searchParams }: PageProps<"/">) {
       <Results filters={filters} today={today} now={now} />
     </Container>
   );
+}
+
+/** The requested URL, rebuilt from its parameters (in the order received). */
+function requestedHref(raw: RawSearchParams): string {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(raw)) {
+    for (const v of all(value)) params.append(name, v);
+  }
+  const query = params.toString();
+  return query ? `/?${query}` : "/";
 }
 
 async function Filters({

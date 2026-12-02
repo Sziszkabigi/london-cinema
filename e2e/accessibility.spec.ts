@@ -30,3 +30,19 @@ test("mobile filter panel open: no serious or critical violations", async ({
   await page.getByRole("button", { name: /Filters/ }).click();
   expect(await seriousA11yViolations(page, testInfo)).toEqual([]);
 });
+
+for (const label of ["Area", "Cinema"]) {
+  test(`${label} dropdown open, with selections: no serious or critical violations`, async ({
+    page,
+  }, testInfo) => {
+    await page.goto(
+      `/?date=${tomorrow}&area=central&cinema=picturehouse-central&cinema=vue-islington`,
+    );
+    await page
+      .locator("summary")
+      .filter({ hasText: new RegExp(`^${label}, `) })
+      .click();
+    await expect(page.getByRole("checkbox").first()).toBeVisible();
+    expect(await seriousA11yViolations(page, testInfo)).toEqual([]);
+  });
+}

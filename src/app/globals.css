@@ -60,3 +60,16 @@
 html:not(.js) [data-requires-js] {
   display: none;
 }
+
+/* Filter dropdown panels (multi-select-menu.tsx) float over the content from
+   md up, but only with JavaScript, which closes them on Escape or a click
+   outside. Without it they stay in the page flow, so an open panel never
+   covers the "Apply filters" button. */
+@media (width >= 48rem) {
+  .js [data-dropdown-panel] {
+    position: absolute;
+    z-index: 20;
+    width: 100%;
+    min-width: 18rem;
+  }
+}

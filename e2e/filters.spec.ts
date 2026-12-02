@@ -1,126 +1,383 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
+import { LIMIT_FIXTURE, limitFixtureDate } from "./fixtures";
 import { tomorrowInLondon } from "./helpers";
 
 const tomorrow = tomorrowInLondon();
+const today = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Europe/London",
+}).format(new Date());
 
-test.describe("filters (with JavaScript)", () => {
-  test("choosing an area applies at once and can be cleared", async ({
+/**
+ * The Area or Cinema dropdown's toggle (a <summary>). Its text is the label
+ * (for screen readers), then the selection: "Area, All areas".
+ */
+function menu(page: Page, label: "Area" | "Cinema") {
+  return page.locator("summary").filter({ hasText: new RegExp(`^${label}, `) });
+}
+
+/** The cinema slugs the results link to. */
+async function listedCinemas(page: Page): Promise<string[]> {
+  const hrefs = await page
+    .locator("main a[href^='/cinemas/']")
+    .evaluateAll((as) => as.map((a) => a.getAttribute("href") ?? ""));
+  return [...new Set(hrefs.map((h) => h.split("/").pop()))].sort() as string[];
+}
+
+/** The query string after the path, e.g. "date=…&area=central". */
+function query(page: Page): string {
+  return new URL(page.url()).search.slice(1);
+}
+
+test.describe("filters on desktop (with JavaScript)", () => {
+  test("ticking an area applies it, shows a chip, and the chip removes it", async ({
     page,
   }) => {
     await page.goto(`/?date=${tomorrow}`);
-    await page.getByLabel("Area").selectOption("central");
-    await expect(page).toHaveURL(/[?&]area=central/);
-    await expect(page.getByRole("heading", { level: 3 }).first()).toBeVisible();
-    await page.getByRole("link", { name: "Clear filters" }).first().click();
-    await expect(page).not.toHaveURL(/area=/);
-    await expect(page).toHaveURL(new RegExp(`date=${tomorrow}`)); // date kept
+    await menu(page, "Area").click();
+    await page.getByRole("checkbox", { name: "Central" }).check();
+    await expect(page).toHaveURL(`/?date=${tomorrow}&area=central`);
+    await expect(menu(page, "Area")).toHaveText("Area, Central");
+    await page.keyboard.press("Escape"); // the open menu covers the chips
+    const chip = page.getByRole("link", { name: "Remove Central" });
+    await expect(chip).toBeVisible();
+    await chip.click();
+    await expect(page).toHaveURL(`/?date=${tomorrow}`);
+    await expect(menu(page, "Area")).toHaveText("Area, All areas");
   });
 
-  test("choosing a cinema narrows the results to it", async ({ page }) => {
+  test("several cinemas: one canonical URL, only they are listed", async ({
+    page,
+  }) => {
     await page.goto(`/?date=${tomorrow}`);
-    await page
-      .getByLabel("Cinema", { exact: true })
-      .selectOption("vue-islington");
-    await expect(page).toHaveURL(/[?&]cinema=vue-islington/);
+    await menu(page, "Cinema").click();
+    await page.getByRole("checkbox", { name: "Vue Islington" }).check();
+    await page.getByRole("checkbox", { name: "Picturehouse Central" }).check();
+    // Both ticks become one update, with the cinemas sorted.
+    await expect(page).toHaveURL(
+      `/?date=${tomorrow}&cinema=picturehouse-central&cinema=vue-islington`,
+    );
+    await expect(menu(page, "Cinema")).toHaveText(
+      "Cinema, Picturehouse Central, Vue Islington",
+    );
+    expect(await listedCinemas(page)).toEqual([
+      "picturehouse-central",
+      "vue-islington",
+    ]);
     await expect(
-      page.getByRole("link", { name: "Vue Islington" }).first(),
+      page.getByRole("link", { name: "Remove Vue Islington" }),
+    ).toBeVisible();
+  });
+
+  test("the cinema search narrows the list without reloading results", async ({
+    page,
+  }) => {
+    await page.goto(`/?date=${tomorrow}`);
+    const before = page.url();
+    let navigations = 0;
+    page.on("request", (r) => {
+      // A navigation, or a client-side update (an RSC request that isn't a
+      // link prefetch).
+      const h = r.headers();
+      if (r.isNavigationRequest() || (h["rsc"] && !h["next-router-prefetch"]))
+        navigations++;
+    });
+    await menu(page, "Cinema").click();
+    const search = page.getByRole("searchbox", { name: "Search cinemas" });
+    await search.fill("islington");
+    await expect(
+      page.getByRole("checkbox", { name: "Vue Islington" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("link", { name: "Picturehouse Central" }),
+      page.getByRole("checkbox", { name: "Picturehouse Central" }),
     ).toHaveCount(0);
+    await search.press("Enter"); // must not submit the form
+    await search.fill("no such cinema");
+    await expect(page.getByText("No cinemas match.")).toBeVisible();
+    // Absence check: give a would-be update (400 ms delay) time to happen.
+    await page.waitForTimeout(800);
+    expect(page.url()).toBe(before);
+    expect(navigations).toBe(0);
   });
 
-  test("invalid filter values are ignored, never an error", async ({
+  test("changing areas deselects cinemas outside them at once", async ({
     page,
   }) => {
+    // Seed: every cinema is in Central.
+    await page.goto(
+      `/?date=${tomorrow}&area=central&area=north&cinema=vue-islington`,
+    );
+    await menu(page, "Area").click();
+    await page.getByRole("checkbox", { name: "Central" }).uncheck();
+    await expect(menu(page, "Cinema")).toHaveText("Cinema, All cinemas");
+    await expect(page).toHaveURL(`/?date=${tomorrow}&area=north`);
+  });
+
+  test("time and format keep several selected cinemas", async ({ page }) => {
+    await page.goto(
+      `/?date=${tomorrow}&cinema=picturehouse-central&cinema=vue-islington`,
+    );
+    await page.getByLabel("Time", { exact: true }).selectOption("evening");
+    await expect(page).toHaveURL(
+      `/?date=${tomorrow}&cinema=picturehouse-central&cinema=vue-islington&time=evening`,
+    );
+  });
+
+  test("keyboard: Enter opens a menu, Space ticks, Escape closes it and returns focus", async ({
+    page,
+  }) => {
+    await page.goto(`/?date=${tomorrow}`);
+    const toggle = menu(page, "Area");
+    await toggle.focus();
+    await page.keyboard.press("Enter");
+    const central = page.getByRole("checkbox", { name: "Central" });
+    await expect(central).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(central).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(central).toBeChecked();
+    await page.keyboard.press("Escape");
+    await expect(central).toBeHidden();
+    await expect(toggle).toBeFocused();
+    await expect(page).toHaveURL(`/?date=${tomorrow}&area=central`);
+  });
+
+  test("Clear in a menu removes that filter only", async ({ page }) => {
+    await page.goto(
+      `/?date=${tomorrow}&area=central&cinema=vue-islington&time=evening`,
+    );
+    await menu(page, "Cinema").click();
+    await page.getByRole("button", { name: "Clear cinemas" }).click();
+    await expect(page).toHaveURL(
+      `/?date=${tomorrow}&area=central&time=evening`,
+    );
+  });
+
+  test("Clear filters keeps the date", async ({ page }) => {
+    await page.goto(`/?date=${tomorrow}&area=central&time=evening`);
+    await page.getByRole("link", { name: "Clear filters" }).click();
+    await expect(page).toHaveURL(`/?date=${tomorrow}`);
+  });
+});
+
+test.describe("the 20-cinema limit (21 test cinemas, e2e/fixtures.ts)", () => {
+  const date = limitFixtureDate(today);
+  const slugs = LIMIT_FIXTURE.cinemas.map((c) => c.slug);
+  const names = LIMIT_FIXTURE.cinemas.map((c) => c.name);
+  const cinemaParams = (list: readonly string[]) =>
+    list.map((slug) => `&cinema=${slug}`).join("");
+  const box = (page: Page, name: string) =>
+    page.getByRole("checkbox", { name, exact: true });
+  const limitMessage = (page: Page) =>
+    page.getByRole("status").filter({ hasText: "the maximum" });
+
+  test("at 20, the others are disabled with a message; deselecting frees a place", async ({
+    page,
+  }) => {
+    // 19 selected through the URL, the 20th by ticking.
+    await page.goto(
+      `/?date=${date}&area=${LIMIT_FIXTURE.area}${cinemaParams(slugs.slice(0, 19))}`,
+    );
+    await menu(page, "Cinema").click();
+    await expect(page.locator("details[open] input:disabled")).toHaveCount(0);
+    await expect(limitMessage(page)).toHaveCount(0);
+
+    await box(page, names[19]).check();
+    await expect(page).toHaveURL(
+      `/?date=${date}&area=${LIMIT_FIXTURE.area}${cinemaParams(slugs.slice(0, 20))}`,
+    );
+    // The 21st is disabled; the 20 selected ones stay enabled (deselectable).
+    await expect(box(page, names[20])).toBeDisabled();
+    await expect(box(page, names[20])).not.toBeChecked();
+    await expect(page.locator("details[open] input:disabled")).toHaveCount(1);
+    for (const name of names.slice(0, 20)) {
+      await expect(box(page, name)).toBeChecked();
+      await expect(box(page, name)).toBeEnabled();
+    }
+    await expect(limitMessage(page)).toHaveText(
+      "20 cinemas selected, the maximum. Remove one to choose another, or choose areas instead.",
+    );
+
+    // Deselecting one frees a place: the 21st can be chosen.
+    await box(page, names[4]).uncheck();
+    await expect(box(page, names[20])).toBeEnabled();
+    await expect(limitMessage(page)).toHaveCount(0);
+    await expect(page).toHaveURL(
+      `/?date=${date}&area=${LIMIT_FIXTURE.area}${cinemaParams(slugs.slice(0, 20).filter((s) => s !== slugs[4]))}`,
+    );
+    await box(page, names[20]).check();
+    await expect(box(page, names[4])).toBeDisabled();
+    await expect(page).toHaveURL(new RegExp(`cinema=${slugs[20]}$`));
+  });
+
+  test("a URL with 21 cinemas keeps the first 20", async ({ page }) => {
+    await page.goto(`/?date=${date}${cinemaParams(slugs)}`);
+    expect(new URL(page.url()).searchParams.getAll("cinema")).toEqual(
+      slugs.slice(0, 20),
+    );
+    await menu(page, "Cinema").click();
+    await expect(box(page, names[20])).toBeDisabled();
+    await expect(limitMessage(page)).toBeVisible();
+  });
+});
+
+test("the Area menu always lists all seven areas", async ({ page }) => {
+  // Seed: only Central has screenings tomorrow.
+  await page.goto(`/?date=${tomorrow}`);
+  await menu(page, "Area").click();
+  await expect(
+    page.getByRole("group", { name: "Areas" }).getByRole("checkbox"),
+  ).toHaveCount(7);
+  const labels = await page
+    .getByRole("group", { name: "Areas" })
+    .getByRole("checkbox")
+    .evaluateAll((inputs) =>
+      inputs.map((i) => i.closest("label")?.textContent?.trim()),
+    );
+  expect(labels).toEqual([
+    "Central",
+    "North",
+    "North West",
+    "East",
+    "South East",
+    "South West",
+    "West",
+  ]);
+  // An area without screenings can still be chosen.
+  await page.getByRole("checkbox", { name: "North", exact: true }).check();
+  await expect(page).toHaveURL(`/?date=${tomorrow}&area=north`);
+  await expect(
+    page.getByText("No screenings match your filters"),
+  ).toBeVisible();
+});
+
+test.describe("filters on mobile (with JavaScript)", () => {
+  test.use({ viewport: { width: 375, height: 800 } });
+
+  test("the panel opens with a toggle; changes wait for Show results", async ({
+    page,
+  }) => {
+    await page.goto(`/?date=${tomorrow}`);
+    const toggle = page.getByRole("button", { name: /^Filters/ });
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(menu(page, "Area")).toBeHidden();
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+
+    await menu(page, "Area").click();
+    await page.getByRole("checkbox", { name: "Central" }).check();
+    await menu(page, "Cinema").click();
+    await page.getByRole("checkbox", { name: "Vue Islington" }).check();
+    await page.getByLabel("Time", { exact: true }).selectOption("evening");
+    await page.waitForTimeout(800); // absence check: nothing applies yet
+    await expect(page).toHaveURL(`/?date=${tomorrow}`);
+
+    await page.getByRole("button", { name: "Show results" }).click();
+    await expect(page).toHaveURL(
+      `/?date=${tomorrow}&area=central&cinema=vue-islington&time=evening`,
+    );
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(toggle).toHaveText(/Filters \(3\)/);
+    // Chips stay visible outside the closed panel.
+    await expect(
+      page.getByRole("link", { name: "Remove Vue Islington" }),
+    ).toBeVisible();
+  });
+});
+
+test.describe("canonical URLs", () => {
+  test("invalid values are dropped, never an error", async ({ page }) => {
     const response = await page.goto(
       `/?date=${tomorrow}&area=mars&format=%3Cscript%3E&cinema=..%2Fetc`,
     );
     expect(response?.status()).toBe(200);
+    await expect(page).toHaveURL(`/?date=${tomorrow}`);
     await expect(page.getByRole("heading", { level: 3 }).first()).toBeVisible();
   });
 
-  test("on mobile, filters sit behind a toggle", async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 800 });
-    await page.goto(`/?date=${tomorrow}`);
-    const toggle = page.getByRole("button", { name: /Filters/ });
-    await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await expect(page.getByLabel("Area")).toBeHidden();
-    await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-expanded", "true");
-    await expect(page.getByLabel("Area")).toBeVisible();
-  });
-});
-
-test.describe("multi-select URLs (Stage 3, before the Stage 4 controls)", () => {
-  test("several cinemas: only they are listed, and the dropdown says so", async ({
+  test("old single-selection URLs redirect to the canonical order", async ({
     page,
   }) => {
-    await page.goto(
-      `/?date=${tomorrow}&cinema=vue-islington&cinema=picturehouse-central`,
+    await page.goto(`/?cinema=vue-islington&date=${tomorrow}&area=central`);
+    expect(query(page)).toBe(
+      `date=${tomorrow}&area=central&cinema=vue-islington`,
     );
-    const hrefs = await page
-      .locator("main a[href^='/cinemas/']")
-      .evaluateAll((as) => as.map((a) => a.getAttribute("href")));
-    expect([...new Set(hrefs.map((h) => h?.split("/").pop()))].sort()).toEqual([
-      "picturehouse-central",
-      "vue-islington",
-    ]);
-    const cinema = page.getByLabel("Cinema", { exact: true });
-    await expect(cinema).toHaveValue("__several__");
-    await expect(cinema.locator("option:checked")).toHaveText("2 cinemas");
+    await expect(
+      page.getByRole("heading", { level: 3, name: "Dune: Part Two" }),
+    ).toBeVisible();
+    await menu(page, "Cinema").click();
+    await expect(
+      page.getByRole("checkbox", { name: "Vue Islington" }),
+    ).toBeChecked();
   });
 
-  test("changing another filter keeps several selected cinemas", async ({
+  test("an incompatible cinema is dropped; the areas are kept", async ({
     page,
   }) => {
-    await page.goto(
-      `/?date=${tomorrow}&cinema=vue-islington&cinema=picturehouse-central`,
-    );
-    await page.getByLabel("Time", { exact: true }).selectOption("evening");
-    await expect(page).toHaveURL(/time=evening/);
-    expect(new URL(page.url()).searchParams.getAll("cinema")).toEqual([
-      "picturehouse-central",
-      "vue-islington",
-    ]);
-  });
-
-  test("several areas are kept and shown as '2 areas'", async ({ page }) => {
-    await page.goto(`/?date=${tomorrow}&area=north&area=central`);
-    await expect(page.getByLabel("Area").locator("option:checked")).toHaveText(
-      "2 areas",
-    );
-    await expect(page.getByRole("heading", { level: 3 }).first()).toBeVisible();
-  });
-
-  test("an incompatible cinema is dropped; the area is kept", async ({
-    page,
-  }) => {
-    // Seed: every cinema is Central, so a North area excludes Vue Islington.
+    // Seed: every cinema is Central, so North excludes Vue Islington.
     await page.goto(`/?date=${tomorrow}&area=north&cinema=vue-islington`);
-    await expect(page.getByLabel("Cinema", { exact: true })).toHaveValue("");
-    await expect(page.getByLabel("Area")).toHaveValue("north");
+    expect(query(page)).toBe(`date=${tomorrow}&area=north`);
     await expect(
       page.getByText("No screenings match your filters"),
     ).toBeVisible();
   });
 
-  test("old single-selection URLs still work", async ({ page }) => {
-    await page.goto(`/?date=${tomorrow}&cinema=vue-islington&area=central`);
-    await expect(page.getByLabel("Cinema", { exact: true })).toHaveValue(
-      "vue-islington",
+  test("several areas, duplicated and unordered, become one URL", async ({
+    page,
+  }) => {
+    await page.goto(
+      `/?date=${tomorrow}&area=north&area=central&area=north&cinema=vue-islington&cinema=vue-islington`,
     );
-    await expect(page.getByLabel("Area")).toHaveValue("central");
-    await expect(
-      page.getByRole("heading", { level: 3, name: "Dune: Part Two" }),
-    ).toBeVisible();
+    expect(query(page)).toBe(
+      `date=${tomorrow}&area=central&area=north&cinema=vue-islington`,
+    );
+    await expect(menu(page, "Area")).toHaveText("Area, Central, North");
+    expect(page.url()).not.toContain("__several__");
+  });
+
+  test("today's date is not written in the URL", async ({ page }) => {
+    await page.goto(`/?date=${today}&area=central`);
+    expect(query(page)).toBe("area=central");
+  });
+
+  test("UTM parameters survive the redirect, after the filters", async ({
+    page,
+  }) => {
+    const response = await page.goto(
+      `/?utm_campaign=winter&cinema=vue-islington&utm_source=newsletter&utm_source=other&date=${tomorrow}&area=central&utm_medium=`,
+    );
+    expect(response?.status()).toBe(200);
+    expect(query(page)).toBe(
+      `date=${tomorrow}&area=central&cinema=vue-islington&utm_source=newsletter&utm_campaign=winter`,
+    );
+    // They don't affect the filters or the links the page builds.
+    expect(await listedCinemas(page)).toEqual(["vue-islington"]);
+    const hrefs = await page
+      .locator("a[href^='/']")
+      .evaluateAll((as) => as.map((a) => a.getAttribute("href") ?? ""));
+    expect(hrefs.filter((h) => h.includes("utm_"))).toEqual([]);
+    // Search engines: filtered pages stay out of the index regardless.
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+      "content",
+      "noindex, follow",
+    );
+  });
+
+  test("an already canonical URL with UTM parameters isn't redirected", async ({
+    page,
+  }) => {
+    const url = `/?date=${tomorrow}&area=central&utm_source=newsletter&utm_medium=email`;
+    const response = await page.goto(url);
+    expect(response?.request().redirectedFrom()).toBeNull();
+    expect(page.url()).toMatch(new RegExp(`${url.replace(/[?]/g, "\\?")}$`));
   });
 });
 
 /**
  * Without JavaScript (fixed in Stage 1b): pages are rendered completely
- * before they're sent (no <Suspense> streaming), and on mobile the filter
- * panel is shown open, with an "Apply filters" button.
+ * before they're sent (no <Suspense> streaming). The filter form is a plain
+ * GET form: the dropdowns are <details> elements with checkboxes, "Apply
+ * filters" submits, and the page redirects to the canonical URL. On mobile
+ * the filter panel is shown open.
  */
 test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
@@ -168,18 +425,45 @@ test.describe("without JavaScript", () => {
     ).toBeVisible();
   });
 
-  test("the filter form works with its Apply button", async ({ page }) => {
+  test("the dropdowns open, and Apply leads to the canonical URL", async ({
+    page,
+  }) => {
     await page.goto(`/?date=${tomorrow}`);
-    await page.getByLabel("Area").selectOption("central");
-    await page
-      .getByLabel("Cinema", { exact: true })
-      .selectOption("vue-islington");
-    await page.getByRole("button", { name: "Apply filters" }).click();
-    await expect(page).toHaveURL(/[?&]area=central/);
-    await expect(page).toHaveURL(/[?&]cinema=vue-islington/);
     await expect(
-      page.getByRole("link", { name: "Vue Islington" }).first(),
-    ).toBeVisible();
+      page.getByRole("searchbox", { name: "Search cinemas" }),
+    ).toBeHidden(); // needs JavaScript
+    await menu(page, "Area").click();
+    await page.getByRole("checkbox", { name: "Central" }).check();
+    await menu(page, "Cinema").click();
+    await page.getByRole("checkbox", { name: "Vue Islington" }).check();
+    await page.getByRole("checkbox", { name: "Picturehouse Central" }).check();
+    await page.getByRole("button", { name: "Apply filters" }).click();
+    expect(query(page)).toBe(
+      `date=${tomorrow}&area=central&cinema=picturehouse-central&cinema=vue-islington`,
+    );
+    expect(await listedCinemas(page)).toEqual([
+      "picturehouse-central",
+      "vue-islington",
+    ]);
+  });
+
+  test("Apply keeps several selected cinemas when another filter changes", async ({
+    page,
+  }) => {
+    await page.goto(
+      `/?date=${tomorrow}&cinema=picturehouse-central&cinema=vue-islington`,
+    );
+    await page.getByLabel("Time", { exact: true }).selectOption("evening");
+    await page.getByRole("button", { name: "Apply filters" }).click();
+    expect(query(page)).toBe(
+      `date=${tomorrow}&cinema=picturehouse-central&cinema=vue-islington&time=evening`,
+    );
+  });
+
+  test("chips remove a selection as plain links", async ({ page }) => {
+    await page.goto(`/?date=${tomorrow}&area=central&cinema=vue-islington`);
+    await page.getByRole("link", { name: "Remove Vue Islington" }).click();
+    expect(query(page)).toBe(`date=${tomorrow}&area=central`);
   });
 
   test("search works as a plain form", async ({ page }) => {
@@ -194,38 +478,18 @@ test.describe("without JavaScript", () => {
     ).toBeVisible();
   });
 
-  test("the Apply button keeps several selected cinemas", async ({ page }) => {
-    await page.goto(
-      `/?date=${tomorrow}&cinema=vue-islington&cinema=picturehouse-central`,
-    );
-    await page.getByLabel("Time", { exact: true }).selectOption("evening");
-    await page.getByRole("button", { name: "Apply filters" }).click();
-    await expect(page).toHaveURL(/time=evening/);
-    // A plain form submits every field as is, so the URL also carries the
-    // dropdown's "2 cinemas" value; the server ignores it. What matters is
-    // that both cinemas are still selected and listed.
-    await expect(
-      page.getByLabel("Cinema", { exact: true }).locator("option:checked"),
-    ).toHaveText("2 cinemas");
-    const hrefs = await page
-      .locator("main a[href^='/cinemas/']")
-      .evaluateAll((as) => as.map((a) => a.getAttribute("href")));
-    for (const h of hrefs)
-      expect([
-        "/cinemas/picturehouse-central",
-        "/cinemas/vue-islington",
-      ]).toContain(h);
-  });
-
   test("on mobile, the filters are shown open (no toggle needed)", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto(`/?date=${tomorrow}`);
     await expect(page.getByRole("button", { name: /^Filters/ })).toBeHidden();
-    await expect(page.getByLabel("Area")).toBeVisible();
-    await page.getByLabel("Area").selectOption("central");
+    await expect(
+      page.getByRole("button", { name: "Show results" }),
+    ).toBeHidden(); // needs JavaScript; "Apply filters" instead
+    await menu(page, "Area").click();
+    await page.getByRole("checkbox", { name: "Central" }).check();
     await page.getByRole("button", { name: "Apply filters" }).click();
-    await expect(page).toHaveURL(/[?&]area=central/);
+    expect(query(page)).toBe(`date=${tomorrow}&area=central`);
   });
 });

@@ -18,8 +18,19 @@ Reusable React UI components (screening lists, film cards, filters, ...).
 - `listings/`: the What's on building blocks:
   - `SearchBar` and `FilterBar` (client): real GET forms that work without
     JavaScript. With JavaScript, they navigate client-side to the canonical
-    URL (`listingFiltersHref`). Dropdowns apply on change; search applies on Enter.
-    On mobile the filters sit behind a "Filters (n)" toggle.
+    URL (`listingFiltersHref`); without it, the page redirects there.
+    Search applies on Enter.
+  - `FilterBar`: Area → Cinema → Time → Format.
+    - Area and Cinema are `MultiSelectMenu`s with checkboxes; the Cinema
+      list is limited to the selected areas, grouped by region, and has a
+      search box that only narrows the list. At most 20 cinemas.
+    - Desktop applies changes after 400 ms. On mobile the filters sit
+      behind a "Filters (n)" toggle and apply with "Show results".
+    - Applied areas and cinemas are removable chips (plain links).
+  - `MultiSelectMenu` (client): a `<details>` dropdown styled like the
+    selects. Escape closes it and returns focus; a click or Tab outside
+    closes it. It floats over the page from md up only with JavaScript
+    (`data-dropdown-panel` in globals.css).
   - `HiddenFilterInputs`: carries the other filters through a no-JS submit.
   - `DateSelector({ selectedDate, today, hrefForDate })`: generic, used by
     What's on and cinema pages.

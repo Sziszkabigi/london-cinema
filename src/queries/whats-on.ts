@@ -137,10 +137,10 @@ export const getVenueRegions = cache(
  * Choices for the filter controls on the chosen day:
  *
  * - **areas:** every region, with whether it has screenings that day;
- * - **cinemas:** every cinema **in the selected areas** (all cinemas when no
- *   area is selected), with region, neighbourhood and whether it has
- *   screenings that day. Selected cinemas are always included, so a
- *   dropdown never hides an active filter;
+ * - **cinemas:** every cinema, sorted by name, with region, neighbourhood
+ *   and whether it has screenings that day. The Cinema filter offers those
+ *   **in the selected areas** (`cinemaChoices` in listing-filters.ts), so
+ *   the browser can re-filter instantly while areas are being changed;
  * - **formats:** those with screenings that day, plus the selected one.
  *
  * Not narrowed by the time, format or search filters, which keeps the
@@ -203,8 +203,6 @@ export async function getListingFilterOptions(
     hasScreenings: v.screenings > 0,
   }));
 
-  const selectedAreas = new Set(filters.areas);
-  const selectedCinemas = new Set(filters.cinemas);
   const byName = new Intl.Collator("en-GB", { sensitivity: "base" });
 
   const formatIds = formatRows.map((r) => r.format);
@@ -219,14 +217,9 @@ export async function getListingFilterOptions(
       label: regionLabel(id),
       hasScreenings: allCinemas.some((c) => c.region === id && c.hasScreenings),
     })),
-    cinemas: allCinemas
-      .filter(
-        (c) =>
-          selectedAreas.size === 0 ||
-          (c.region !== null && selectedAreas.has(c.region)) ||
-          selectedCinemas.has(c.slug),
-      )
-      .sort((a, b) => byName.compare(a.name, b.name)),
+    // Every cinema: the filter limits them to the selected areas with
+    // `cinemaChoices` (on the server and, as areas change, in the browser).
+    cinemas: allCinemas.sort((a, b) => byName.compare(a.name, b.name)),
     formats: formatIds
       .map((id) => ({ id, label: formatLabel(id) }))
       .sort((a, b) => byName.compare(a.label, b.label)),

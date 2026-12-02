@@ -15,7 +15,9 @@
  * 2. creates it if needed and applies all migrations;
  * 3. refuses to touch it if it holds anything but seed data (a sign the
  *    URL is wrong), and otherwise empties it;
- * 4. fills it with the deterministic development seed.
+ * 4. fills it with the deterministic development seed;
+ * 5. adds the extra test-only data in fixtures.ts (21 test cinemas for the
+ *    20-cinema limit).
  *
  * The app's own database is never opened.
  */
@@ -24,7 +26,9 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 import { assertSafeTestDatabase } from "../src/db/test-database";
+import { londonDateOf } from "../src/domain/london-time";
 import { e2eDatabaseUrl } from "./database";
+import { addLimitFixture } from "./fixtures";
 
 async function prepareDatabase() {
   const url = e2eDatabaseUrl();
@@ -68,6 +72,14 @@ async function prepareDatabase() {
     env: { ...process.env, DATABASE_URL: url, NODE_ENV: "test" },
     stdio: "inherit",
   });
+
+  // Extra test-only data (fixtures.ts), in this e2e database only.
+  const fixtureSql = postgres(url, { max: 1, onnotice: () => {} });
+  try {
+    await addLimitFixture(fixtureSql, londonDateOf(new Date()));
+  } finally {
+    await fixtureSql.end();
+  }
 }
 
 prepareDatabase().catch((error: unknown) => {

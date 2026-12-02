@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { films, screenings, venueSources, venues } from "@/db/schema";
 import {
+  cinemaChoices,
   type ListingFilters,
   parseListingFilters,
   reconcileSelections,
@@ -338,30 +339,32 @@ describe("getListingFilterOptions", () => {
     expect(cinemas.find((c) => c.slug === "nowhere")?.region).toBeNull();
   });
 
-  test("cinema options are limited to the selected areas", async () => {
-    const one = await getListingFilterOptions(
+  test("cinema choices are limited to the selected areas (cinemaChoices on the options)", async () => {
+    const options = await getListingFilterOptions(
       filters({ areas: ["north-west"] }),
       NOW,
     );
-    expect(one.cinemas.map((c) => c.slug)).toEqual(["northwest-one"]);
-    const two = await getListingFilterOptions(
-      filters({ areas: ["central", "west"] }),
-      NOW,
-    );
-    expect(two.cinemas.map((c) => c.slug)).toEqual([
-      "central-one",
-      "central-two",
-      "stale-central",
-      "west-one",
-    ]);
+    expect(options.cinemas).toHaveLength(6); // every cinema comes back...
+    // ...and the filter offers those in the areas with screenings:
+    expect(
+      cinemaChoices(options.cinemas, ["north-west"], []).map((c) => c.slug),
+    ).toEqual(["northwest-one"]);
+    expect(
+      cinemaChoices(options.cinemas, ["central", "west"], []).map(
+        (c) => c.slug,
+      ),
+    ).toEqual(["central-one", "central-two", "west-one"]);
   });
 
   test("selected cinemas are always offered", async () => {
-    const { cinemas } = await getListingFilterOptions(
-      filters({ areas: ["north-west"], cinemas: ["west-one"] }),
-      NOW,
-    );
-    expect(cinemas.map((c) => c.slug)).toEqual(["northwest-one", "west-one"]);
+    const options = await getListingFilterOptions(filters(), NOW);
+    expect(
+      cinemaChoices(
+        options.cinemas,
+        ["north-west"],
+        ["west-one", "stale-central"],
+      ).map((c) => c.slug),
+    ).toEqual(["northwest-one", "stale-central", "west-one"]);
   });
 
   test("areas: every region, in order, with whether it has screenings", async () => {

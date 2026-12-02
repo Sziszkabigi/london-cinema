@@ -2,18 +2,22 @@ import { describe, expect, test } from "vitest";
 import {
   activeFilterCount,
   all,
+  cinemaChoices,
+  cinemasWithinAreas,
   clearAllFilters,
   clearAreas,
   clearCinemas,
   hasActiveListingFilters,
   type ListingFilters,
   listingFiltersHref,
+  matchesCinemaSearch,
   MAX_SELECTED_CINEMAS,
   normaliseAreas,
   normaliseCinemas,
   parseListingFilters,
   parsePage,
   reconcileSelections,
+  selectionSummary,
   toggleArea,
   toggleCinema,
 } from "./listing-filters";
@@ -426,5 +430,99 @@ describe("normalising directly", () => {
       "west",
     ]);
     expect(normaliseCinemas(["b", "a", "b", "Not A Slug"])).toEqual(["a", "b"]);
+  });
+});
+
+describe("filter UI helpers", () => {
+  const option = (
+    slug: string,
+    region: RegionId | null,
+    hasScreenings = true,
+  ) => ({
+    slug,
+    name: slug.replace(/-/g, " "),
+    region,
+    neighbourhood: null,
+    hasScreenings,
+  });
+  const cinemas = [
+    option("central-one", "central"),
+    option("central-quiet", "central", false),
+    option("nw-one", "north-west"),
+    option("nowhere", null),
+  ];
+
+  test("cinemaChoices: in the areas, with screenings, plus the selected ones", () => {
+    expect(cinemaChoices(cinemas, [], []).map((c) => c.slug)).toEqual([
+      "central-one",
+      "nw-one",
+      "nowhere",
+    ]);
+    expect(cinemaChoices(cinemas, ["central"], []).map((c) => c.slug)).toEqual([
+      "central-one",
+    ]);
+    expect(
+      cinemaChoices(cinemas, ["central"], ["central-quiet", "nw-one"]).map(
+        (c) => c.slug,
+      ),
+    ).toEqual(["central-one", "central-quiet", "nw-one"]);
+  });
+
+  test("cinemasWithinAreas drops incompatible selections when areas change", () => {
+    const regions = new Map<string, RegionId | null>([
+      ["central-one", "central"],
+      ["nw-one", "north-west"],
+      ["nowhere", null],
+    ]);
+    expect(
+      cinemasWithinAreas(["central-one", "nw-one", "nowhere"], [], regions),
+    ).toEqual(["central-one", "nw-one", "nowhere"]);
+    expect(
+      cinemasWithinAreas(
+        ["central-one", "nw-one", "nowhere"],
+        ["north-west"],
+        regions,
+      ),
+    ).toEqual(["nw-one"]);
+    expect(cinemasWithinAreas(["gone"], ["central"], regions)).toEqual([]);
+  });
+
+  test.each([
+    ["", true],
+    ["vue", true],
+    ["VUE north", true],
+    ["finchley", true],
+    ["vue south", false],
+    ["ealing", false],
+  ])("matchesCinemaSearch(Vue North Finchley, %j) → %s", (query, expected) => {
+    expect(
+      matchesCinemaSearch(
+        { name: "Vue North Finchley", neighbourhood: "North Finchley" },
+        query,
+      ),
+    ).toBe(expected);
+  });
+
+  test("search ignores accents and finds neighbourhoods", () => {
+    expect(
+      matchesCinemaSearch(
+        { name: "Ciné Lumière", neighbourhood: null },
+        "cine lumiere",
+      ),
+    ).toBe(true);
+    expect(
+      matchesCinemaSearch(
+        { name: "The Ritzy Picturehouse", neighbourhood: "Brixton" },
+        "brixton",
+      ),
+    ).toBe(true);
+  });
+
+  test("selectionSummary", () => {
+    const words = { all: "All areas", plural: "areas" };
+    expect(selectionSummary([], words)).toBe("All areas");
+    expect(selectionSummary(["North"], words)).toBe("North");
+    expect(selectionSummary(["North", "West"], words)).toBe("North, West");
+    expect(selectionSummary(["North", "West", "East"], words)).toBe("3 areas");
   });
 });

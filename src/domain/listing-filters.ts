@@ -3,8 +3,8 @@
  * Stage 2). Pure and framework-free; it also runs in the browser (the filter
  * UI builds URLs with it), so it uses plain checks rather than Zod.
  *
- * Used by What's on and cinema pages and their queries since Stage 3; the
- * multi-select filter controls arrive in Stage 4.
+ * Used by What's on and cinema pages and their queries since Stage 3, and
+ * by the multi-select filter controls since Stage 4.
  *
  * URLs (canonical form, parameters in this order):
  *
@@ -79,8 +79,8 @@ export type AreaOption = {
 /**
  * The choices for the filter controls (see `getListingFilterOptions`):
  * - areas: every region, in canonical order;
- * - cinemas: every cinema **in the selected areas** (all cinemas when no
- *   area is selected), sorted by name, plus any selected cinema;
+ * - cinemas: every cinema, sorted by name (`cinemaChoices` picks those in
+ *   the selected areas with screenings, plus the selected ones);
  * - formats: those with screenings that day, plus the selected one.
  */
 export type ListingFilterOptions = {
@@ -278,4 +278,77 @@ export function clearCinemas(filters: ListingFilters): ListingFilters {
 /** Removes every filter and the search; keeps the date. */
 export function clearAllFilters(filters: ListingFilters): ListingFilters {
   return { date: filters.date, areas: [], cinemas: [] };
+}
+
+// ---------------------------------------------------------------------------
+// Filter UI helpers (Stage 4). Shared by the server render and the browser,
+// so the cinema list for a set of areas is the same everywhere.
+// ---------------------------------------------------------------------------
+
+/**
+ * The cinemas the Cinema filter offers for the given areas: those in the
+ * areas (every cinema when no area is selected) that have screenings that
+ * day, plus every selected cinema, so an active filter is never hidden.
+ */
+export function cinemaChoices(
+  cinemas: readonly CinemaOption[],
+  areas: readonly RegionId[],
+  selected: readonly string[],
+): CinemaOption[] {
+  const inAreas = new Set(areas);
+  const chosen = new Set(selected);
+  return cinemas.filter(
+    (c) =>
+      chosen.has(c.slug) ||
+      (c.hasScreenings &&
+        (inAreas.size === 0 || (c.region !== null && inAreas.has(c.region)))),
+  );
+}
+
+/**
+ * Keeps only the selected cinemas that lie in the areas (all of them when no
+ * area is selected). Used when areas change, so incompatible cinema
+ * selections disappear at once.
+ */
+export function cinemasWithinAreas(
+  selected: readonly string[],
+  areas: readonly RegionId[],
+  regionOf: ReadonlyMap<string, RegionId | null>,
+): string[] {
+  if (areas.length === 0) return [...selected];
+  const inAreas = new Set(areas);
+  return selected.filter((slug) => {
+    const region = regionOf.get(slug);
+    return region != null && inAreas.has(region);
+  });
+}
+
+/** Lowercase, accents removed: "Ritzy" matches "ritzy", "Amélie" "amelie". */
+function fold(text: string): string {
+  return text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
+}
+
+/**
+ * Whether a cinema matches the Cinema filter's search box: every word of the
+ * query appears in its name or neighbourhood ("vue north" finds "Vue North
+ * Finchley"; "brixton" finds The Ritzy by its neighbourhood).
+ */
+export function matchesCinemaSearch(
+  cinema: Pick<CinemaOption, "name" | "neighbourhood">,
+  query: string,
+): boolean {
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  if (words.length === 0) return true;
+  const haystack = fold(`${cinema.name} ${cinema.neighbourhood ?? ""}`);
+  return words.every((w) => haystack.includes(w));
+}
+
+/** What a closed multi-select shows: "All areas", "North", "North, West", "3 areas". */
+export function selectionSummary(
+  labels: readonly string[],
+  { all, plural }: { all: string; plural: string },
+): string {
+  if (labels.length === 0) return all;
+  if (labels.length <= 2) return labels.join(", ");
+  return `${labels.length} ${plural}`;
 }

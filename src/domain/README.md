@@ -19,7 +19,12 @@ helpers such as converting times to London time.
   URLs (repeated `area`/`cinema` parameters), compatibility between areas
   and cinemas, selection changes, and the filter option types. Old
   single-selection URLs keep working. Used by What's on and cinema pages
-  since Stage 3.
+  since Stage 3. Also the filter UI helpers shared by server and browser
+  (Stage 4): `cinemaChoices`, `cinemasWithinAreas`, `matchesCinemaSearch`
+  and `selectionSummary`.
+- `tracking-params.ts`: standard UTM parameters, kept through What's on's
+  canonical redirect (after the filters) but never part of the filters,
+  the canonical URL or the links the app builds. Nothing reads them yet.
 - `film-screenings.ts`: `FilmDetails` and `groupScreeningsByDay`, which groups
   by London date (so a 23:30 BST screening stays on its day), then cinema,
   then time.

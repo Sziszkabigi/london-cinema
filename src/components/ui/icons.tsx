@@ -48,3 +48,11 @@ export function ChevronDownIcon({ className = "size-4" }: IconProps) {
     </svg>
   );
 }
+
+export function CloseIcon({ className = "size-3.5" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M6 6l12 12M18 6 6 18" />
+    </svg>
+  );
+}

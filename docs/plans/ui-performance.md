@@ -182,8 +182,8 @@ Each stage is small, testable on its own, and ends with `pnpm check`,
   - **interim UI**, until Stage 4: dropdowns still select one value. When a
     URL selects several, a dropdown shows "2 cinemas" and keeps them;
     changing another dropdown only changes that filter. Without JavaScript,
-    the URL also carries the dropdown's `__several__` value, which the
-    server ignores.
+    the URL also carried the dropdown's `__several__` value, which the
+    server ignored (removed in Stage 4).
 
 ### Stage 4: Filter UI
 
@@ -210,6 +210,36 @@ Each stage is small, testable on its own, and ends with `pnpm check`,
   320 px.
 - **Accept:** e2e tests for keyboard and no-JS use; screenshots at four
   widths; JavaScript budget kept.
+- **Done (2026-12-02):**
+  - `FilterBar` rewritten; `MultiSelectMenu` (`<details>` dropdown) is new.
+    Area and Cinema are checkbox menus, and the Cinema search (no `name`,
+    Enter does nothing) only filters the list in the browser.
+  - Changing areas deselects cinemas outside them at once
+    (`cinemasWithinAreas`); removing an area chip does the same. At 20
+    cinemas the other boxes are disabled, with a message.
+  - Without JavaScript the panels stay in the page flow (they float only
+    with JavaScript, which can close them), so "Apply filters" is never
+    covered.
+  - **Canonical redirect:** What's on redirects (307) any non-canonical URL
+    (no-JS form submits, reordered or duplicate parameters, invalid or
+    incompatible values, today's date written out) to
+    `listingFiltersHref`. The `__several__` workaround is gone.
+  - The toggles' accessible names include the label ("Area, North, West");
+    the visible label above is `aria-hidden`.
+  - Tests: 52 browser tests (filters rewritten; axe with each menu open),
+    391 unit tests, 75 database tests. `pnpm measure`: JavaScript 185 KB
+    gzip (+1%), pages unchanged; reachability 100%.
+  - Follow-ups after review:
+    - the Area menu always lists all seven areas, with or without
+      screenings that day;
+    - standard UTM parameters (`utm_source`, `utm_medium`, `utm_campaign`,
+      `utm_term`, `utm_content`, `utm_id`) survive the canonical redirect,
+      after the filters (`src/domain/tracking-params.ts`). They never
+      affect filters, links or the canonical path. A `rel=canonical` tag
+      needs an absolute URL (`metadataBase`, the production domain), so it
+      comes with deployment, built from `listingFiltersHref` (no UTMs);
+    - a browser test of the 20-cinema limit on isolated fixture data
+      (`e2e/fixtures.ts`).
 
 ### Stage 5: Selections survive navigation
 
