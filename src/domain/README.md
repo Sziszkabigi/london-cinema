@@ -13,6 +13,11 @@ helpers such as converting times to London time.
   `screeningWindow`, which turns date + time of day + now into one exact UTC
   range and hides screenings that have already started.
 - `whats-on-filters.ts`: validating URL parameters (invalid values are dropped,
+- `listing-filters.ts`: the multi-select filter model (Stage 2 of
+  docs/plans/ui-performance.md): several areas, up to 20 cinemas, canonical
+  URLs (repeated `area`/`cinema` parameters), compatibility between areas
+  and cinemas, and selection changes. Old single-selection URLs keep
+  working. Not wired into pages yet (Stages 3 and 4).
   never errors) and building URLs from filters (`whatsOnHref`).
 - `film-screenings.ts`: `FilmDetails` and `groupScreeningsByDay`, which groups
   by London date (so a 23:30 BST screening stays on its day), then cinema,

@@ -152,6 +152,16 @@ Each stage is small, testable on its own, and ends with `pnpm check`,
 - **Accept:** unit tests for parsing, canonical order, caps, old URLs and
   pruning.
 
+- **Done (2026-12-01):** `src/domain/listing-filters.ts` with 41 unit
+  tests: parsing, normalising, canonical URLs, reconciling areas and
+  cinemas, toggles and clears, the page parameter. Not used by pages yet.
+- Notes for Stage 3:
+  - **canonical order:** generated URLs put `area` before `cinema`
+    (matching the filter order). Old URLs in either order parse to the same
+    selection;
+  - **unknown or incompatible cinemas** are dropped by
+    `reconcileSelections`, which needs the map of all venues to regions.
+
 ### Stage 3: Queries for multi-select (no visible change)
 
 - Within one filter, values are combined with OR; different filters are
