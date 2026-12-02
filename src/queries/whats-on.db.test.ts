@@ -1,0 +1,453 @@
+import { afterAll, beforeEach, describe, expect, test } from "vitest";
+import { closeDb, getDb } from "@/db/client";
+import { films, screenings, venueSources, venues } from "@/db/schema";
+import {
+  type ListingFilters,
+  parseListingFilters,
+  reconcileSelections,
+} from "@/domain/listing-filters";
+import type { FilmListing } from "@/domain/listings";
+import { londonLocalToUtc } from "@/domain/london-time";
+import { resetDatabase } from "@/test/db";
+import {
+  getListingFilterOptions,
+  getVenueRegions,
+  getWhatsOn,
+} from "./whats-on";
+
+// "Now" is noon on 10 Jan 2027 (GMT); most tests look at the next day.
+const NOW = new Date("2027-01-10T12:00:00Z");
+const TODAY = "2027-01-10";
+const DAY = "2027-01-11";
+
+type VenueSpec = {
+  slug: string;
+  name: string;
+  area: string | null;
+  neighbourhood: string | null;
+  fresh?: boolean;
+};
+const VENUES: VenueSpec[] = [
+  {
+    slug: "central-one",
+    name: "Central One",
+    area: "central",
+    neighbourhood: "Soho",
+  },
+  {
+    slug: "central-two",
+    name: "Central Two",
+    area: "central",
+    neighbourhood: "Holborn",
+  },
+  {
+    slug: "northwest-one",
+    name: "Northwest One",
+    area: "north-west",
+    neighbourhood: "Hampstead",
+  },
+  { slug: "west-one", name: "West One", area: "west", neighbourhood: "Ealing" },
+  { slug: "nowhere", name: "Nowhere Cinema", area: null, neighbourhood: null },
+  {
+    slug: "stale-central",
+    name: "Stale Central",
+    area: "central",
+    neighbourhood: "Soho",
+    fresh: false,
+  },
+];
+
+/** [venue, film, London time, formats] on DAY unless a date is given. */
+const SCREENINGS: [string, string, string, string[], string?][] = [
+  ["central-one", "dune", "13:00", ["imax"]],
+  ["central-one", "dune", "19:00", []],
+  ["central-one", "alien", "21:30", []],
+  ["central-two", "dune", "14:00", []],
+  ["central-two", "paddington", "10:00", []],
+  ["northwest-one", "alien", "18:00", ["35mm"]],
+  ["northwest-one", "dune", "20:00", ["imax"]],
+  ["west-one", "paddington", "11:00", []],
+  ["nowhere", "dune", "15:00", []],
+  ["stale-central", "dune", "16:00", []],
+  // Today: one already started, one still to come.
+  ["central-one", "alien", "11:00", [], TODAY],
+  ["central-one", "alien", "13:00", [], TODAY],
+];
+
+async function seedFixture() {
+  const db = getDb();
+  const venueIds = new Map<string, number>();
+  for (const v of VENUES) {
+    const [row] = await db
+      .insert(venues)
+      .values({
+        slug: v.slug,
+        name: v.name,
+        address: "London",
+        area: v.area as never,
+        neighbourhood: v.neighbourhood,
+        origin: "ingest",
+      })
+      .returning({ id: venues.id });
+    venueIds.set(v.slug, row.id);
+    await db.insert(venueSources).values({
+      venueId: row.id,
+      source: "clusterflick",
+      sourceRef: v.slug,
+      lastCompleteSyncAt:
+        v.fresh === false ? new Date(NOW.getTime() - 10 * 86_400_000) : NOW,
+    });
+  }
+  const filmIds = new Map<string, number>();
+  for (const [slug, title] of [
+    ["dune", "Dune: Part Two"],
+    ["alien", "Alien"],
+    ["paddington", "Paddington 2"],
+  ]) {
+    const [row] = await db
+      .insert(films)
+      .values({ slug, title, identityKey: `title:${slug}`, origin: "ingest" })
+      .returning({ id: films.id });
+    filmIds.set(slug, row.id);
+  }
+  let n = 0;
+  for (const [venue, film, time, formats, date] of SCREENINGS) {
+    await db.insert(screenings).values({
+      venueId: venueIds.get(venue)!,
+      filmId: filmIds.get(film)!,
+      startsAt: londonLocalToUtc(date ?? DAY, time),
+      formats,
+      source: "clusterflick",
+      sourceRef: `s${++n}`,
+    });
+  }
+}
+
+const filters = (overrides: Partial<ListingFilters> = {}): ListingFilters => ({
+  date: DAY,
+  areas: [],
+  cinemas: [],
+  ...overrides,
+});
+
+/** "film@venue HH:MM" for every showtime, sorted: easy to compare. */
+function flatten(listings: FilmListing[]): string[] {
+  return listings
+    .flatMap((l) =>
+      l.venues.flatMap((v) =>
+        v.showtimes.map(
+          (s) =>
+            `${l.film.slug}@${v.venue.slug} ${s.startsAt.toLocaleTimeString("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit" })}`,
+        ),
+      ),
+    )
+    .sort();
+}
+const venuesIn = (listings: FilmListing[]) =>
+  [
+    ...new Set(listings.flatMap((l) => l.venues.map((v) => v.venue.slug))),
+  ].sort();
+
+beforeEach(async () => {
+  await resetDatabase();
+  await seedFixture();
+});
+afterAll(closeDb);
+
+describe("getWhatsOn: OR within a filter, AND between filters", () => {
+  test("no filters: every visible screening (the stale venue is hidden)", async () => {
+    const listings = await getWhatsOn(filters(), NOW);
+    expect(flatten(listings)).toHaveLength(9);
+    expect(venuesIn(listings)).not.toContain("stale-central");
+  });
+
+  test("one area (an old single-selection URL)", async () => {
+    expect(
+      venuesIn(await getWhatsOn(filters({ areas: ["central"] }), NOW)),
+    ).toEqual(["central-one", "central-two"]);
+  });
+
+  test("several areas: OR", async () => {
+    const listings = await getWhatsOn(
+      filters({ areas: ["central", "north-west"] }),
+      NOW,
+    );
+    expect(venuesIn(listings)).toEqual([
+      "central-one",
+      "central-two",
+      "northwest-one",
+    ]);
+    expect(flatten(listings)).toHaveLength(7);
+  });
+
+  test("one cinema, and several cinemas: OR", async () => {
+    expect(
+      flatten(await getWhatsOn(filters({ cinemas: ["central-one"] }), NOW)),
+    ).toHaveLength(3);
+    const two = await getWhatsOn(
+      filters({ cinemas: ["central-one", "west-one"] }),
+      NOW,
+    );
+    expect(venuesIn(two)).toEqual(["central-one", "west-one"]);
+    expect(flatten(two)).toHaveLength(4);
+  });
+
+  test("areas AND cinemas", async () => {
+    expect(
+      venuesIn(
+        await getWhatsOn(
+          filters({ areas: ["central"], cinemas: ["central-one"] }),
+          NOW,
+        ),
+      ),
+    ).toEqual(["central-one"]);
+    // Unreconciled, a cinema outside the areas matches nothing (AND).
+    expect(
+      await getWhatsOn(
+        filters({ areas: ["central"], cinemas: ["northwest-one"] }),
+        NOW,
+      ),
+    ).toEqual([]);
+  });
+
+  test("areas AND format", async () => {
+    expect(
+      flatten(
+        await getWhatsOn(
+          filters({ areas: ["central", "north-west"], format: "imax" }),
+          NOW,
+        ),
+      ),
+    ).toEqual(["dune@central-one 13:00", "dune@northwest-one 20:00"]);
+  });
+
+  test("areas AND time of day (unchanged windows)", async () => {
+    expect(
+      flatten(
+        await getWhatsOn(filters({ areas: ["central"], time: "evening" }), NOW),
+      ),
+    ).toEqual(["dune@central-one 19:00"]);
+    expect(
+      flatten(
+        await getWhatsOn(filters({ areas: ["central"], time: "late" }), NOW),
+      ),
+    ).toEqual(["alien@central-one 21:30"]);
+  });
+
+  test("areas AND search (title or cinema name)", async () => {
+    expect(
+      flatten(
+        await getWhatsOn(filters({ areas: ["north-west"], q: "dune" }), NOW),
+      ),
+    ).toEqual(["dune@northwest-one 20:00"]);
+    expect(
+      venuesIn(
+        await getWhatsOn(
+          filters({ areas: ["central"], q: "central two" }),
+          NOW,
+        ),
+      ),
+    ).toEqual(["central-two"]);
+  });
+
+  test("a venue without a region never matches an area", async () => {
+    const listings = await getWhatsOn(
+      filters({
+        areas: [
+          ...[
+            "central",
+            "north",
+            "north-west",
+            "east",
+            "south-east",
+            "south-west",
+          ],
+        ] as ListingFilters["areas"],
+      }),
+      NOW,
+    );
+    expect(venuesIn(listings)).not.toContain("nowhere");
+  });
+
+  test("freshness still applies to selected cinemas", async () => {
+    expect(
+      await getWhatsOn(filters({ cinemas: ["stale-central"] }), NOW),
+    ).toEqual([]);
+  });
+
+  test("today: screenings that have started stay hidden", async () => {
+    expect(flatten(await getWhatsOn(filters({ date: TODAY }), NOW))).toEqual([
+      "alien@central-one 13:00",
+    ]);
+  });
+});
+
+describe("getWhatsOn: no duplicates, correct counts", () => {
+  test("each film once, each cinema once per film, counts match the showtimes", async () => {
+    const listings = await getWhatsOn(
+      filters({ areas: ["central", "north-west", "west"] }),
+      NOW,
+    );
+    const filmSlugs = listings.map((l) => l.film.slug);
+    expect(new Set(filmSlugs).size).toBe(filmSlugs.length);
+    for (const l of listings) {
+      const venueSlugs = l.venues.map((v) => v.venue.slug);
+      expect(new Set(venueSlugs).size, l.film.slug).toBe(venueSlugs.length);
+      expect(l.showtimeCount, l.film.slug).toBe(
+        l.venues.reduce((n, v) => n + v.showtimes.length, 0),
+      );
+      const ids = l.venues.flatMap((v) => v.showtimes.map((s) => s.id));
+      expect(new Set(ids).size, l.film.slug).toBe(ids.length);
+    }
+    expect(listings.reduce((n, l) => n + l.showtimeCount, 0)).toBe(8);
+  });
+
+  test("venues carry their region and neighbourhood", async () => {
+    const [listing] = await getWhatsOn(
+      filters({ cinemas: ["northwest-one"], q: "alien" }),
+      NOW,
+    );
+    expect(listing.venues[0].venue).toMatchObject({
+      area: "north-west",
+      neighbourhood: "Hampstead",
+    });
+  });
+});
+
+describe("getListingFilterOptions", () => {
+  test("no areas selected: every cinema, sorted, with region, neighbourhood and screenings", async () => {
+    const { cinemas } = await getListingFilterOptions(filters(), NOW);
+    expect(cinemas.map((c) => c.name)).toEqual([
+      "Central One",
+      "Central Two",
+      "Northwest One",
+      "Nowhere Cinema",
+      "Stale Central",
+      "West One",
+    ]);
+    expect(cinemas.find((c) => c.slug === "northwest-one")).toEqual({
+      slug: "northwest-one",
+      name: "Northwest One",
+      region: "north-west",
+      neighbourhood: "Hampstead",
+      hasScreenings: true,
+    });
+    expect(cinemas.find((c) => c.slug === "stale-central")?.hasScreenings).toBe(
+      false,
+    );
+    expect(cinemas.find((c) => c.slug === "nowhere")?.region).toBeNull();
+  });
+
+  test("cinema options are limited to the selected areas", async () => {
+    const one = await getListingFilterOptions(
+      filters({ areas: ["north-west"] }),
+      NOW,
+    );
+    expect(one.cinemas.map((c) => c.slug)).toEqual(["northwest-one"]);
+    const two = await getListingFilterOptions(
+      filters({ areas: ["central", "west"] }),
+      NOW,
+    );
+    expect(two.cinemas.map((c) => c.slug)).toEqual([
+      "central-one",
+      "central-two",
+      "stale-central",
+      "west-one",
+    ]);
+  });
+
+  test("selected cinemas are always offered", async () => {
+    const { cinemas } = await getListingFilterOptions(
+      filters({ areas: ["north-west"], cinemas: ["west-one"] }),
+      NOW,
+    );
+    expect(cinemas.map((c) => c.slug)).toEqual(["northwest-one", "west-one"]);
+  });
+
+  test("areas: every region, in order, with whether it has screenings", async () => {
+    const { areas } = await getListingFilterOptions(filters(), NOW);
+    expect(areas.map((a) => a.id)).toEqual([
+      "central",
+      "north",
+      "north-west",
+      "east",
+      "south-east",
+      "south-west",
+      "west",
+    ]);
+    expect(areas.filter((a) => a.hasScreenings).map((a) => a.id)).toEqual([
+      "central",
+      "north-west",
+      "west",
+    ]);
+  });
+
+  test("formats on the day, plus the selected one", async () => {
+    expect(
+      (await getListingFilterOptions(filters(), NOW)).formats.map((f) => f.id),
+    ).toEqual(["35mm", "imax"]);
+    expect(
+      (
+        await getListingFilterOptions(filters({ format: "70mm" }), NOW)
+      ).formats.map((f) => f.id),
+    ).toEqual(["35mm", "70mm", "imax"]);
+  });
+
+  test("not narrowed by time, format or search", async () => {
+    const narrowed = await getListingFilterOptions(
+      filters({ time: "morning", format: "imax", q: "zzz" }),
+      NOW,
+    );
+    expect(narrowed.cinemas.filter((c) => c.hasScreenings)).toHaveLength(5); // all but the stale one
+  });
+
+  test("a day with no window (in the past): nothing has screenings", async () => {
+    const past = await getListingFilterOptions(
+      filters({ date: "2027-01-09" }),
+      NOW,
+    );
+    expect(past.cinemas.some((c) => c.hasScreenings)).toBe(false);
+    expect(past.formats).toEqual([]);
+  });
+});
+
+describe("from URL to results", () => {
+  test("venue regions for reconciling (unknown stored values count as none)", async () => {
+    const regions = await getVenueRegions();
+    expect(regions.get("northwest-one")).toBe("north-west");
+    expect(regions.get("nowhere")).toBeNull();
+    expect(regions.has("no-such-cinema")).toBe(false);
+  });
+
+  test("an old URL with an incompatible cinema: the cinema is dropped, the area kept", async () => {
+    const raw = { date: DAY, area: "central", cinema: "northwest-one" };
+    const { filters: reconciled, droppedCinemas } = reconcileSelections(
+      parseListingFilters(raw, TODAY),
+      await getVenueRegions(),
+    );
+    expect(droppedCinemas).toEqual(["northwest-one"]);
+    expect(venuesIn(await getWhatsOn(reconciled, NOW))).toEqual([
+      "central-one",
+      "central-two",
+    ]);
+  });
+
+  test("repeated parameters from a URL reach the query", async () => {
+    const parsed = parseListingFilters(
+      {
+        date: DAY,
+        area: ["west", "north-west"],
+        cinema: ["west-one", "northwest-one", "west-one"],
+      },
+      TODAY,
+    );
+    const { filters: reconciled } = reconcileSelections(
+      parsed,
+      await getVenueRegions(),
+    );
+    expect(venuesIn(await getWhatsOn(reconciled, NOW))).toEqual([
+      "northwest-one",
+      "west-one",
+    ]);
+  });
+});

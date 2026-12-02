@@ -10,7 +10,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { describeDay } from "@/domain/display";
 import { addDays, londonDateOf } from "@/domain/london-time";
 import { isSlug } from "@/domain/slug";
-import { DATE_RANGE_DAYS, whatsOnHref } from "@/domain/whats-on-filters";
+import { listingFiltersHref } from "@/domain/listing-filters";
+import { DATE_RANGE_DAYS } from "@/domain/whats-on-filters";
 import { getFilmBySlug, getUpcomingScreenings } from "@/queries/film";
 
 export async function generateMetadata({
@@ -143,7 +144,10 @@ async function Screenings({
                     </h3>
                     {day.date <= lastWhatsOnDate && (
                       <Link
-                        href={whatsOnHref({ date: day.date }, today)}
+                        href={listingFiltersHref(
+                          { date: day.date, areas: [], cinemas: [] },
+                          today,
+                        )}
                         className="text-sm text-muted transition-colors hover:text-gold"
                       >
                         All films on this day <span aria-hidden>→</span>

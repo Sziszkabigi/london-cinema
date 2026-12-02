@@ -3,8 +3,8 @@
  * Stage 2). Pure and framework-free; it also runs in the browser (the filter
  * UI builds URLs with it), so it uses plain checks rather than Zod.
  *
- * Not wired into pages yet: What's on still uses `whats-on-filters.ts`. Stage
- * 3 switches the queries to this model, Stage 4 the filter UI.
+ * Used by What's on and cinema pages and their queries since Stage 3; the
+ * multi-select filter controls arrive in Stage 4.
  *
  * URLs (canonical form, parameters in this order):
  *
@@ -56,6 +56,37 @@ export type ListingFilters = {
   time?: TimeOfDay;
   /** Results page, 2 or more. Undefined = page 1. */
   page?: number;
+};
+
+/** A cinema the Cinema filter can offer. */
+export type CinemaOption = {
+  slug: string;
+  name: string;
+  region: RegionId | null;
+  neighbourhood: string | null;
+  /** Whether it has (visible) screenings on the chosen day. */
+  hasScreenings: boolean;
+};
+
+/** A region the Area filter can offer. */
+export type AreaOption = {
+  id: RegionId;
+  label: string;
+  /** Whether any cinema in it has (visible) screenings on the chosen day. */
+  hasScreenings: boolean;
+};
+
+/**
+ * The choices for the filter controls (see `getListingFilterOptions`):
+ * - areas: every region, in canonical order;
+ * - cinemas: every cinema **in the selected areas** (all cinemas when no
+ *   area is selected), sorted by name, plus any selected cinema;
+ * - formats: those with screenings that day, plus the selected one.
+ */
+export type ListingFilterOptions = {
+  areas: AreaOption[];
+  cinemas: CinemaOption[];
+  formats: { id: string; label: string }[];
 };
 
 /** `?a=1&a=2` → ["1", "2"]; a single value → [value]; missing → []. */

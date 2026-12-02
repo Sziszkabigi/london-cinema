@@ -122,7 +122,7 @@ async function VenueListings({
   // Reuse the What's on query, filtered to this cinema: same date handling,
   // same "hide started screenings", same grouping.
   const [listings, fresh] = await Promise.all([
-    getWhatsOn({ date, cinema: venue.slug }, now),
+    getWhatsOn({ date, areas: [], cinemas: [venue.slug] }, now),
     hasFreshListings(venue.id, now),
   ]);
   const showtimeCount = listings.reduce((n, l) => n + l.showtimeCount, 0);

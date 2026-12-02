@@ -9,23 +9,28 @@ import { PageHeading } from "@/components/ui/page-heading";
 import { describeDay } from "@/domain/display";
 import { londonDateOf } from "@/domain/london-time";
 import {
-  hasActiveFilters,
-  parseWhatsOnFilters,
-  whatsOnHref,
-  type WhatsOnFilters,
-} from "@/domain/whats-on-filters";
-import { getWhatsOn, getWhatsOnFilterOptions } from "@/queries/whats-on";
+  hasActiveListingFilters,
+  type ListingFilters,
+  listingFiltersHref,
+  parseListingFilters,
+  reconcileSelections,
+} from "@/domain/listing-filters";
+import {
+  getListingFilterOptions,
+  getVenueRegions,
+  getWhatsOn,
+} from "@/queries/whats-on";
 
 export async function generateMetadata({
   searchParams,
 }: PageProps<"/">): Promise<Metadata> {
-  const filters = parseWhatsOnFilters(
+  const filters = parseListingFilters(
     await searchParams,
     londonDateOf(new Date()),
   );
-  // Search and filter combinations are endless near-duplicates of this page:
-  // keep them out of search engines, but let crawlers follow their links.
-  return hasActiveFilters(filters)
+  // Search, filter and page combinations are endless near-duplicates of this
+  // page: keep them out of search engines, but let crawlers follow links.
+  return hasActiveListingFilters(filters) || filters.page
     ? { robots: { index: false, follow: true } }
     : {};
 }
@@ -43,7 +48,12 @@ export async function generateMetadata({
 export default async function WhatsOnPage({ searchParams }: PageProps<"/">) {
   const now = new Date();
   const today = londonDateOf(now);
-  const filters = parseWhatsOnFilters(await searchParams, today);
+  // Untrusted URL → a valid selection; then drop cinemas that don't exist
+  // or lie outside the selected areas (needs every venue's region).
+  const { filters } = reconcileSelections(
+    parseListingFilters(await searchParams, today),
+    await getVenueRegions(),
+  );
 
   return (
     <Container className="space-y-8 py-10 sm:py-14">
@@ -58,7 +68,9 @@ export default async function WhatsOnPage({ searchParams }: PageProps<"/">) {
           selectedDate={filters.date}
           today={today}
           // Changing the date keeps the other filters.
-          hrefForDate={(date) => whatsOnHref({ ...filters, date }, today)}
+          hrefForDate={(date) =>
+            listingFiltersHref({ ...filters, date, page: undefined }, today)
+          }
         />
         <Filters filters={filters} today={today} now={now} />
       </div>
@@ -73,11 +85,11 @@ async function Filters({
   today,
   now,
 }: {
-  filters: WhatsOnFilters;
+  filters: ListingFilters;
   today: string;
   now: Date;
 }) {
-  const options = await getWhatsOnFilterOptions(filters, now);
+  const options = await getListingFilterOptions(filters, now);
   return <FilterBar filters={filters} today={today} options={options} />;
 }
 
@@ -86,7 +98,7 @@ async function Results({
   today,
   now,
 }: {
-  filters: WhatsOnFilters;
+  filters: ListingFilters;
   today: string;
   now: Date;
 }) {

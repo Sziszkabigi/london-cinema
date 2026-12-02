@@ -6,7 +6,7 @@ import { resetDatabase } from "@/test/db";
 import { getNextScreeningAt, hasFreshListings } from "./cinemas";
 import { getUpcomingScreenings } from "./film";
 import { listFilmsShowing } from "./films";
-import { getWhatsOn, getWhatsOnFilterOptions } from "./whats-on";
+import { getListingFilterOptions, getWhatsOn } from "./whats-on";
 
 const NOW = new Date("2027-01-10T12:00:00Z");
 const DAY = 86_400_000;
@@ -77,17 +77,22 @@ describe("the staleness rule in every public query", () => {
     const seed = await venueWithScreening("seed", "seed", null);
 
     // What's on (and the cinema page, which reuses it)
-    const listed = (await getWhatsOn({ date }, NOW))
+    const listed = (await getWhatsOn({ date, areas: [], cinemas: [] }, NOW))
       .map((l) => l.film.slug)
       .sort();
     expect(listed).toEqual(["film-fresh", "film-seed"]);
 
-    // Filter options only offer cinemas with visible screenings
-    const options = await getWhatsOnFilterOptions({ date }, NOW);
-    expect(options.cinemas.map((c) => c.slug).sort()).toEqual([
-      "fresh",
-      "seed",
-    ]);
+    // Filter options mark only cinemas with visible screenings as having them
+    const options = await getListingFilterOptions(
+      { date, areas: [], cinemas: [] },
+      NOW,
+    );
+    expect(
+      options.cinemas
+        .filter((c) => c.hasScreenings)
+        .map((c) => c.slug)
+        .sort(),
+    ).toEqual(["fresh", "seed"]);
 
     // Films list (and its counts)
     const filmsShowing = (await listFilmsShowing({}, NOW))
@@ -116,7 +121,9 @@ describe("the staleness rule in every public query", () => {
       "clusterflick",
       new Date(NOW.getTime() - 3 * DAY),
     );
-    expect(await getWhatsOn({ date }, NOW)).toHaveLength(1);
+    expect(
+      await getWhatsOn({ date, areas: [], cinemas: [] }, NOW),
+    ).toHaveLength(1);
   });
 
   test("hiding never deletes: the stale screening is still stored", async () => {
@@ -125,7 +132,7 @@ describe("the staleness rule in every public query", () => {
       "clusterflick",
       new Date(NOW.getTime() - 10 * DAY),
     );
-    expect(await getWhatsOn({ date }, NOW)).toEqual([]);
+    expect(await getWhatsOn({ date, areas: [], cinemas: [] }, NOW)).toEqual([]);
     expect(await getDb().select().from(screenings)).toHaveLength(1);
   });
 });

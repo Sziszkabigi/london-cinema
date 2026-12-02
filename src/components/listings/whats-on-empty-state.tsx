@@ -2,24 +2,27 @@ import Link from "next/link";
 import { EmptyState } from "@/components/ui/empty-state";
 import { addDays } from "@/domain/london-time";
 import {
-  hasActiveFilters,
-  whatsOnHref,
-  type WhatsOnFilters,
-} from "@/domain/whats-on-filters";
+  clearAllFilters,
+  hasActiveListingFilters,
+  type ListingFilters,
+  listingFiltersHref,
+} from "@/domain/listing-filters";
 
 /** Explains why nothing is showing, with the most useful next step. */
 export function WhatsOnEmptyState({
   filters,
   today,
 }: {
-  filters: WhatsOnFilters;
+  filters: ListingFilters;
   today: string;
 }) {
-  if (hasActiveFilters(filters)) {
+  if (hasActiveListingFilters(filters)) {
     return (
       <EmptyState title="No screenings match your filters">
         <p>Try a different day, or remove some filters.</p>
-        <EmptyStateLink href={whatsOnHref({ date: filters.date }, today)}>
+        <EmptyStateLink
+          href={listingFiltersHref(clearAllFilters(filters), today)}
+        >
           Clear filters
         </EmptyStateLink>
       </EmptyState>
@@ -30,7 +33,12 @@ export function WhatsOnEmptyState({
     return (
       <EmptyState title="That's all for today">
         <p>Today&apos;s remaining screenings have started.</p>
-        <EmptyStateLink href={whatsOnHref({ date: addDays(today, 1) }, today)}>
+        <EmptyStateLink
+          href={listingFiltersHref(
+            { date: addDays(today, 1), areas: [], cinemas: [] },
+            today,
+          )}
+        >
           See tomorrow&apos;s listings
         </EmptyStateLink>
       </EmptyState>

@@ -6,22 +6,31 @@ import {
   and,
   arrayContains,
   asc,
+  count,
   eq,
   gte,
   ilike,
+  inArray,
   lt,
   or,
   type SQL,
   sql,
 } from "drizzle-orm";
+import { cache } from "react";
 import { formatLabel } from "@/domain/formats";
-import { type FilmListing, groupFilmListings } from "@/domain/listings";
-import { isRegionId, REGION_IDS, regionLabel } from "@/domain/regions";
-import { screeningWindow } from "@/domain/time-of-day";
 import type {
-  WhatsOnFilterOptions,
-  WhatsOnFilters,
-} from "@/domain/whats-on-filters";
+  CinemaOption,
+  ListingFilterOptions,
+  ListingFilters,
+} from "@/domain/listing-filters";
+import { type FilmListing, groupFilmListings } from "@/domain/listings";
+import {
+  isRegionId,
+  REGION_IDS,
+  type RegionId,
+  regionLabel,
+} from "@/domain/regions";
+import { screeningWindow } from "@/domain/time-of-day";
 import { getDb } from "@/db/client";
 import { films, screenings, venues } from "@/db/schema";
 import {
@@ -33,14 +42,27 @@ import { escapeLikePattern } from "./escape-like";
 import { freshScreenings } from "./freshness";
 
 /**
- * Film listings for the "What's on" page: one London day, matching the
- * filters, grouped film → cinema → showtimes. Screenings that have already
- * started are excluded.
+ * Film listings for one London day, matching the filters, grouped film →
+ * cinema → showtimes. Used by What's on and by cinema pages
+ * (`cinemas: [slug]`). Screenings that have already started are excluded,
+ * and the freshness rule applies.
+ *
+ * Filter logic: **OR within a filter, AND between filters.**
+ * - areas: the venue is in any of the selected regions;
+ * - cinemas: the venue is any of the selected cinemas;
+ * - format, time of day and search narrow further.
+ *
+ * Selections should be reconciled first (`reconcileSelections`), so the
+ * selected cinemas lie within the selected areas. Even unreconciled, the AND
+ * makes the result consistent (cinemas outside the areas match nothing).
+ *
+ * Each row is one screening joined to exactly one film and one venue, so
+ * there are no duplicates, and counts are counts of screenings.
  *
  * `now` is a parameter (not read inside) so callers and tests control "now".
  */
 export async function getWhatsOn(
-  filters: WhatsOnFilters,
+  filters: ListingFilters,
   now: Date,
 ): Promise<FilmListing[]> {
   const window = screeningWindow({
@@ -50,8 +72,8 @@ export async function getWhatsOn(
   });
   if (!window) return [];
 
-  // Build the WHERE clause from the active filters only. The time range comes
-  // first: it's the selective, indexed condition (screenings_starts_at_idx).
+  // The time range comes first: it's the selective, indexed condition
+  // (screenings_starts_at_idx).
   const conditions: SQL[] = [
     gte(screenings.startsAt, window.from),
     lt(screenings.startsAt, window.to),
@@ -67,8 +89,12 @@ export async function getWhatsOn(
     );
     if (matches) conditions.push(matches);
   }
-  if (filters.cinema) conditions.push(eq(venues.slug, filters.cinema));
-  if (filters.area) conditions.push(eq(venues.area, filters.area));
+  if (filters.areas.length > 0) {
+    conditions.push(inArray(venues.area, filters.areas));
+  }
+  if (filters.cinemas.length > 0) {
+    conditions.push(inArray(venues.slug, filters.cinemas));
+  }
   // formats @> '{imax}': the screening's formats array contains this format.
   if (filters.format) {
     conditions.push(arrayContains(screenings.formats, [filters.format]));
@@ -92,82 +118,117 @@ export async function getWhatsOn(
 }
 
 /**
- * Choices for the filter controls: the cinemas, regions and formats that
- * actually have screenings on the chosen day (from now on), so options don't
- * lead to empty pages. Deliberately not narrowed by the other filters, which
- * keeps the controls stable while you change them.
- *
- * The currently selected values are always included, even with no screenings
- * that day. Otherwise, after changing the date, a dropdown would show "All
- * cinemas" while a cinema filter was still active.
+ * Every venue's region, for `reconcileSelections` (dropping unknown cinemas
+ * and cinemas outside the selected areas). Cached per request. Unknown
+ * stored region values count as no region.
  */
-export async function getWhatsOnFilterOptions(
-  filters: WhatsOnFilters,
+export const getVenueRegions = cache(
+  async (): Promise<Map<string, RegionId | null>> => {
+    const rows = await getDb()
+      .select({ slug: venues.slug, area: venues.area })
+      .from(venues);
+    return new Map(
+      rows.map((r) => [r.slug, r.area && isRegionId(r.area) ? r.area : null]),
+    );
+  },
+);
+
+/**
+ * Choices for the filter controls on the chosen day:
+ *
+ * - **areas:** every region, with whether it has screenings that day;
+ * - **cinemas:** every cinema **in the selected areas** (all cinemas when no
+ *   area is selected), with region, neighbourhood and whether it has
+ *   screenings that day. Selected cinemas are always included, so a
+ *   dropdown never hides an active filter;
+ * - **formats:** those with screenings that day, plus the selected one.
+ *
+ * Not narrowed by the time, format or search filters, which keeps the
+ * controls stable while you change them. "Screenings" means visible ones:
+ * not started yet, and from venues with fresh listings.
+ */
+export async function getListingFilterOptions(
+  filters: ListingFilters,
   now: Date,
-): Promise<WhatsOnFilterOptions> {
+): Promise<ListingFilterOptions> {
   const window = screeningWindow({ date: filters.date, now });
   const db = getDb();
 
-  let venueRows: { slug: string; name: string; area: string | null }[] = [];
-  let formatIds: string[] = [];
+  // A visible screening of this venue on the day. In the join's ON clause
+  // (not the select list), where Drizzle qualifies every column name.
+  const onTheDay = window
+    ? and(
+        eq(screenings.venueId, venues.id),
+        gte(screenings.startsAt, window.from),
+        lt(screenings.startsAt, window.to),
+        freshScreenings(now),
+      )
+    : sql`false`;
 
-  if (window) {
-    const inWindow = and(
-      gte(screenings.startsAt, window.from),
-      lt(screenings.startsAt, window.to),
-      freshScreenings(now),
-    );
-    // Two small independent queries, run in parallel.
-    const [venueResult, formatResult] = await Promise.all([
-      db
-        .selectDistinct({
-          slug: venues.slug,
-          name: venues.name,
-          area: venues.area,
-        })
-        .from(screenings)
-        .innerJoin(venues, eq(venues.id, screenings.venueId))
-        .where(inWindow),
-      db
-        // unnest() turns each formats array into one row per format.
-        .selectDistinct({ format: sql<string>`unnest(${screenings.formats})` })
-        .from(screenings)
-        .where(inWindow),
-    ]);
-    venueRows = venueResult;
-    formatIds = formatResult.map((r) => r.format);
-  }
-
-  // Keep the selected cinema in the list (look up its name if needed).
-  if (filters.cinema && !venueRows.some((v) => v.slug === filters.cinema)) {
-    const [selected] = await db
-      .select({ slug: venues.slug, name: venues.name, area: venues.area })
+  const [venueRows, formatRows] = await Promise.all([
+    // Every venue once, with its number of screenings that day (0 if none).
+    db
+      .select({
+        slug: venues.slug,
+        name: venues.name,
+        area: venues.area,
+        neighbourhood: venues.neighbourhood,
+        screenings: count(screenings.id),
+      })
       .from(venues)
-      .where(eq(venues.slug, filters.cinema))
-      .limit(1);
-    if (selected) venueRows.push(selected);
-  }
-  // Only known region ids become options (a stale stored value is ignored).
-  const regionIds = new Set(
-    venueRows.flatMap((v) => (v.area && isRegionId(v.area) ? [v.area] : [])),
-  );
-  if (filters.area) regionIds.add(filters.area);
+      .leftJoin(screenings, onTheDay)
+      .groupBy(venues.id),
+    window
+      ? db
+          // unnest() turns each formats array into one row per format.
+          .selectDistinct({
+            format: sql<string>`unnest(${screenings.formats})`,
+          })
+          .from(screenings)
+          .where(
+            and(
+              gte(screenings.startsAt, window.from),
+              lt(screenings.startsAt, window.to),
+              freshScreenings(now),
+            ),
+          )
+      : Promise.resolve([] as { format: string }[]),
+  ]);
+
+  const allCinemas: CinemaOption[] = venueRows.map((v) => ({
+    slug: v.slug,
+    name: v.name,
+    region: v.area && isRegionId(v.area) ? v.area : null,
+    neighbourhood: v.neighbourhood,
+    hasScreenings: v.screenings > 0,
+  }));
+
+  const selectedAreas = new Set(filters.areas);
+  const selectedCinemas = new Set(filters.cinemas);
+  const byName = new Intl.Collator("en-GB", { sensitivity: "base" });
+
+  const formatIds = formatRows.map((r) => r.format);
   if (filters.format && !formatIds.includes(filters.format)) {
     formatIds.push(filters.format);
   }
 
-  const byLabel = new Intl.Collator("en-GB", { sensitivity: "base" });
   return {
-    cinemas: venueRows
-      .map(({ slug, name }) => ({ slug, name }))
-      .sort((a, b) => byLabel.compare(a.name, b.name)),
     // Regions in their geographic order, like the Cinemas page.
-    areas: REGION_IDS.filter((id) => regionIds.has(id)).map((id) => ({
+    areas: REGION_IDS.map((id) => ({
       id,
       label: regionLabel(id),
+      hasScreenings: allCinemas.some((c) => c.region === id && c.hasScreenings),
     })),
+    cinemas: allCinemas
+      .filter(
+        (c) =>
+          selectedAreas.size === 0 ||
+          (c.region !== null && selectedAreas.has(c.region)) ||
+          selectedCinemas.has(c.slug),
+      )
+      .sort((a, b) => byName.compare(a.name, b.name)),
     formats: formatIds
       .map((id) => ({ id, label: formatLabel(id) }))
-      .sort((a, b) => byLabel.compare(a.label, b.label)),
+      .sort((a, b) => byName.compare(a.label, b.label)),
   };
 }

@@ -6,16 +6,24 @@ import { useId, useState, useTransition } from "react";
 import { ChevronDownIcon, FilterIcon } from "@/components/ui/icons";
 import { TIME_OF_DAY_LABELS, TIMES_OF_DAY } from "@/domain/time-of-day";
 import {
-  hasActiveFilters,
-  parseWhatsOnFilters,
-  whatsOnHref,
-  type WhatsOnFilterOptions,
-  type WhatsOnFilters,
-} from "@/domain/whats-on-filters";
+  activeFilterCount,
+  clearAllFilters,
+  hasActiveListingFilters,
+  type ListingFilterOptions,
+  type ListingFilters,
+  listingFiltersHref,
+  parseListingFilters,
+} from "@/domain/listing-filters";
+import type { RawSearchParams } from "@/domain/whats-on-filters";
 import { HiddenFilterInputs, toRaw } from "./hidden-filter-inputs";
 
 /**
  * Cinema, area, format and time-of-day filters.
+ *
+ * Interim until Stage 4 (multi-select controls): each dropdown selects one
+ * value. When a URL already selects several areas or cinemas, the dropdown
+ * shows "2 areas" and keeps them; changing another dropdown only changes
+ * that filter.
  *
  * - With JavaScript: each dropdown applies as soon as it changes (client-side
  *   navigation to the canonical URL, without scrolling to the top).
@@ -25,36 +33,45 @@ import { HiddenFilterInputs, toRaw } from "./hidden-filter-inputs";
  *   the dropdowns are always shown (see `data-collapsible` in globals.css).
  *   From md up they're always visible in one row.
  */
+/** The form fields this bar edits (URL parameter names). */
+const FIELDS: string[] = ["area", "cinema", "format", "time"];
+
+/** The value of the "2 areas" option: keep the current selection. */
+const SEVERAL = "__several__";
+
 export function FilterBar({
   filters,
   today,
   options,
 }: {
-  filters: WhatsOnFilters;
+  filters: ListingFilters;
   today: string;
-  options: WhatsOnFilterOptions;
+  options: ListingFilterOptions;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [isOpen, setIsOpen] = useState(false);
   const panelId = useId();
 
-  const activeCount = [
-    filters.cinema,
-    filters.area,
-    filters.format,
-    filters.time,
-  ].filter(Boolean).length;
+  const activeCount = activeFilterCount(filters);
 
-  function apply(form: HTMLFormElement) {
-    const raw = Object.fromEntries(
-      [...new FormData(form)].map(([key, value]) => [key, String(value)]),
-    );
-    // Start from the current filters (date, search), overlay the form values,
-    // and re-validate with the same parser the server uses.
-    const next = parseWhatsOnFilters({ ...toRaw(filters), ...raw }, today);
+  /**
+   * Starts from the current filters, applies the changed dropdown (or, on
+   * submit, every dropdown), and re-validates with the same parser the
+   * server uses. Any change starts again at page 1.
+   */
+  function apply(form: HTMLFormElement, changed?: string) {
+    const data = new FormData(form);
+    const raw: RawSearchParams = { ...toRaw(filters), page: undefined };
+    for (const field of changed ? [changed] : FIELDS) {
+      if (!FIELDS.includes(field)) continue;
+      const value = data.get(field);
+      if (value === SEVERAL) continue; // "2 areas": keep the selection
+      raw[field] = typeof value === "string" && value ? value : undefined;
+    }
+    const next = parseListingFilters(raw, today);
     startTransition(() => {
-      router.push(whatsOnHref(next, today), { scroll: false });
+      router.push(listingFiltersHref(next, today), { scroll: false });
     });
   }
 
@@ -68,12 +85,25 @@ export function FilterBar({
         event.preventDefault();
         apply(event.currentTarget);
       }}
-      onChange={(event) => apply(event.currentTarget)}
+      onChange={(event) =>
+        apply(
+          event.currentTarget,
+          (event.target as Element).getAttribute("name") ?? undefined,
+        )
+      }
       className="space-y-3"
     >
+      {/* Without JavaScript, several selected areas or cinemas travel as
+          hidden inputs (their dropdown can only hold one value). */}
       <HiddenFilterInputs
         filters={filters}
-        except={["cinema", "area", "format", "time"]}
+        except={[
+          "format",
+          "time",
+          "page",
+          ...(filters.areas.length > 1 ? [] : (["areas"] as const)),
+          ...(filters.cinemas.length > 1 ? [] : (["cinemas"] as const)),
+        ]}
       />
 
       <div className="flex items-center justify-between gap-3 md:hidden">
@@ -108,19 +138,33 @@ export function FilterBar({
         <Select
           label="Cinema"
           name="cinema"
-          value={filters.cinema}
+          value={filters.cinemas.length === 1 ? filters.cinemas[0] : undefined}
+          several={
+            filters.cinemas.length > 1
+              ? `${filters.cinemas.length} cinemas`
+              : undefined
+          }
           allLabel="All cinemas"
-          options={options.cinemas.map((c) => ({
-            value: c.slug,
-            label: c.name,
-          }))}
+          options={options.cinemas
+            .filter((c) => c.hasScreenings || filters.cinemas.includes(c.slug))
+            .map((c) => ({
+              value: c.slug,
+              label: c.name,
+            }))}
         />
         <Select
           label="Area"
           name="area"
-          value={filters.area}
+          value={filters.areas.length === 1 ? filters.areas[0] : undefined}
+          several={
+            filters.areas.length > 1
+              ? `${filters.areas.length} areas`
+              : undefined
+          }
           allLabel="All areas"
-          options={options.areas.map((a) => ({ value: a.id, label: a.label }))}
+          options={options.areas
+            .filter((a) => a.hasScreenings || filters.areas.includes(a.id))
+            .map((a) => ({ value: a.id, label: a.label }))}
         />
         <Select
           label="Format"
@@ -146,7 +190,7 @@ export function FilterBar({
 
       {/* Desktop: "Clear filters" on its own line, only when something is set,
           so the four dropdowns always span the full width. */}
-      {hasActiveFilters(filters) && (
+      {hasActiveListingFilters(filters) && (
         <div className="hidden justify-end md:flex">
           <ClearFilters filters={filters} today={today} />
         </div>
@@ -179,10 +223,13 @@ function Select({
   value,
   allLabel,
   options,
+  several,
 }: {
   label: string;
   name: string;
   value: string | undefined;
+  /** Shown (and selected) when several values are selected, e.g. "2 areas". */
+  several?: string;
   allLabel: string;
   options: { value: string; label: string }[];
 }) {
@@ -200,14 +247,15 @@ function Select({
           id={id}
           name={name}
           // Controlled by the URL: `key` remounts it when the value changes.
-          key={value ?? ""}
-          defaultValue={value ?? ""}
+          key={several ?? value ?? ""}
+          defaultValue={several ? SEVERAL : (value ?? "")}
           className={`h-10 w-full appearance-none truncate rounded-md border bg-surface pr-9 pl-3 text-sm focus:border-gold/60 ${
-            value
+            value || several
               ? "border-gold/60 text-foreground"
               : "border-line text-foreground/90"
           }`}
         >
+          {several && <option value={SEVERAL}>{several}</option>}
           <option value="">{allLabel}</option>
           {options.map((option) => (
             <option key={option.value} value={option.value}>
@@ -226,13 +274,13 @@ function ClearFilters({
   filters,
   today,
 }: {
-  filters: WhatsOnFilters;
+  filters: ListingFilters;
   today: string;
 }) {
-  if (!hasActiveFilters(filters)) return null;
+  if (!hasActiveListingFilters(filters)) return null;
   return (
     <Link
-      href={whatsOnHref({ date: filters.date }, today)}
+      href={listingFiltersHref(clearAllFilters(filters), today)}
       scroll={false}
       className="text-sm whitespace-nowrap text-muted underline decoration-line underline-offset-4 transition-colors hover:text-gold"
     >

@@ -18,7 +18,7 @@ Reusable React UI components (screening lists, film cards, filters, ...).
 - `listings/`: the What's on building blocks:
   - `SearchBar` and `FilterBar` (client): real GET forms that work without
     JavaScript. With JavaScript, they navigate client-side to the canonical
-    URL (`whatsOnHref`). Dropdowns apply on change; search applies on Enter.
+    URL (`listingFiltersHref`). Dropdowns apply on change; search applies on Enter.
     On mobile the filters sit behind a "Filters (n)" toggle.
   - `HiddenFilterInputs`: carries the other filters through a no-JS submit.
   - `DateSelector({ selectedDate, today, hrefForDate })`: generic, used by

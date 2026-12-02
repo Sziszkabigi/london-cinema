@@ -174,6 +174,17 @@ Each stage is small, testable on its own, and ends with `pnpm check`,
 - **Accept:** database tests for each combination, pruning on the server,
   and freshness still applied.
 
+- **Done (2026-12-02):**
+  - `getWhatsOn` and `getListingFilterOptions` use `ListingFilters`, and
+    `getVenueRegions` feeds server-side `reconcileSelections` on What's on;
+  - the old single-select model was removed (its tests moved);
+  - 23 new database tests and 6 new browser tests;
+  - **interim UI**, until Stage 4: dropdowns still select one value. When a
+    URL selects several, a dropdown shows "2 cinemas" and keeps them;
+    changing another dropdown only changes that filter. Without JavaScript,
+    the URL also carries the dropdown's `__several__` value, which the
+    server ignores.
+
 ### Stage 4: Filter UI
 
 - **Order everywhere: Area → Cinema → Time → Format**, the same in the

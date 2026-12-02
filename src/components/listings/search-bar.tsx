@@ -4,10 +4,10 @@ import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { SearchField } from "@/components/ui/search-field";
 import {
-  parseWhatsOnFilters,
-  whatsOnHref,
-  type WhatsOnFilters,
-} from "@/domain/whats-on-filters";
+  type ListingFilters,
+  listingFiltersHref,
+  parseListingFilters,
+} from "@/domain/listing-filters";
 import { HiddenFilterInputs, toRaw } from "./hidden-filter-inputs";
 
 /**
@@ -22,7 +22,7 @@ export function SearchBar({
   filters,
   today,
 }: {
-  filters: WhatsOnFilters;
+  filters: ListingFilters;
   today: string;
 }) {
   const router = useRouter();
@@ -31,13 +31,18 @@ export function SearchBar({
   function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const q = new FormData(event.currentTarget).get("q");
-    // Re-validate through the same parser the server uses.
-    const next = parseWhatsOnFilters(
-      { ...toRaw(filters), q: typeof q === "string" ? q : undefined },
+    // Re-validate through the same parser the server uses. A new search
+    // starts again at page 1.
+    const next = parseListingFilters(
+      {
+        ...toRaw(filters),
+        q: typeof q === "string" ? q : undefined,
+        page: undefined,
+      },
       today,
     );
     startTransition(() => {
-      router.push(whatsOnHref(next, today), { scroll: false });
+      router.push(listingFiltersHref(next, today), { scroll: false });
     });
   }
 
@@ -50,7 +55,7 @@ export function SearchBar({
       aria-busy={isPending}
       className="flex gap-2"
     >
-      <HiddenFilterInputs filters={filters} except={["q"]} />
+      <HiddenFilterInputs filters={filters} except={["q", "page"]} />
       <SearchField
         label="Search films or cinemas"
         placeholder="Search films or cinemas"

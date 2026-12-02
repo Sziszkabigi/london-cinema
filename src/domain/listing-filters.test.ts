@@ -18,7 +18,6 @@ import {
   toggleCinema,
 } from "./listing-filters";
 import { REGION_IDS, type RegionId } from "./regions";
-import { parseWhatsOnFilters, whatsOnHref } from "./whats-on-filters";
 
 const TODAY = "2026-12-02";
 const base: ListingFilters = { date: TODAY, areas: [], cinemas: [] };
@@ -103,27 +102,49 @@ describe("parsing", () => {
     expect(filters.cinemas).toEqual(slugs.slice(0, 20).sort());
   });
 
-  test("time and format behave exactly as before (single value, first wins)", () => {
-    for (const query of [
-      "time=evening&format=imax",
-      "time=evening&time=late&format=imax&format=35mm",
-      "time=never&format=%3Cx%3E",
-    ]) {
-      const before = parseWhatsOnFilters(
-        Object.fromEntries(
-          [...new URLSearchParams(query).keys()].map((k) => [
-            k,
-            new URLSearchParams(query).getAll(k),
-          ]),
-        ),
+  test("time and format: single value, first wins, invalid dropped (as before)", () => {
+    expect(parse("time=evening&format=imax")).toMatchObject({
+      time: "evening",
+      format: "imax",
+    });
+    expect(
+      parse("time=evening&time=late&format=35mm&format=imax"),
+    ).toMatchObject({
+      time: "evening",
+      format: "35mm",
+    });
+    const invalid = parse("time=never&format=%3Cx%3E");
+    expect(invalid.time).toBeUndefined();
+    expect(invalid.format).toBeUndefined();
+  });
+
+  test("a full, valid set (the old single-selection URL shape)", () => {
+    expect(
+      parseListingFilters(
+        {
+          date: "2026-12-03",
+          q: "dune",
+          cinema: "vue-islington",
+          area: "north-west",
+          format: "imax",
+          time: "evening",
+        },
         TODAY,
-      );
-      const after = parse(query);
-      expect({ time: after.time, format: after.format }, query).toEqual({
-        time: before.time,
-        format: before.format,
-      });
-    }
+      ),
+    ).toEqual({
+      date: "2026-12-03",
+      q: "dune",
+      areas: ["north-west"],
+      cinemas: ["vue-islington"],
+      format: "imax",
+      time: "evening",
+    });
+  });
+
+  test("over-long slugs (101 characters) are dropped", () => {
+    expect(
+      parseListingFilters({ cinema: "a".repeat(101) }, TODAY).cinemas,
+    ).toEqual([]);
   });
 
   test("date and search are parsed as before", () => {
@@ -211,43 +232,20 @@ describe("canonical URLs", () => {
   });
 
   test("single-selection URLs mean exactly what they meant before", () => {
-    for (const query of [
-      "area=north",
-      "cinema=vue-islington",
-      "date=2026-12-05&q=dune&cinema=vue-islington&area=central&format=imax&time=evening",
-    ]) {
-      const raw = Object.fromEntries(
-        [...new URLSearchParams(query).keys()].map((k) => [
-          k,
-          new URLSearchParams(query).getAll(k),
-        ]),
-      );
-      const old = parseWhatsOnFilters(raw, TODAY);
-      const now = parse(query);
-      expect(now, query).toEqual({
-        date: old.date,
-        ...(old.q && { q: old.q }),
-        areas: old.area ? [old.area] : [],
-        cinemas: old.cinema ? [old.cinema] : [],
-        ...(old.format && { format: old.format }),
-        ...(old.time && { time: old.time }),
-      });
-    }
+    expect(parse("area=north")).toEqual({ ...base, areas: ["north"] });
+    expect(parse("cinema=vue-islington")).toEqual({
+      ...base,
+      cinemas: ["vue-islington"],
+    });
   });
 
-  test("the new canonical order follows the filter order (area before cinema)", () => {
-    // Old links in either order still parse the same; only generated URLs
-    // use the new order.
+  test("the canonical order follows the filter order (area before cinema)", () => {
+    // Old links had cinema first; in either order they parse the same.
     const oldOrder = parse("cinema=vue-islington&area=central");
+    expect(oldOrder).toEqual(parse("area=central&cinema=vue-islington"));
     expect(listingFiltersHref(oldOrder, TODAY)).toBe(
       "/?area=central&cinema=vue-islington",
     );
-    expect(
-      whatsOnHref(
-        { date: TODAY, cinema: "vue-islington", area: "central" },
-        TODAY,
-      ),
-    ).toBe("/?cinema=vue-islington&area=central");
   });
 });
 
