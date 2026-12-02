@@ -16,10 +16,13 @@ export function VenueShowtimes({
   venue,
   showtimes,
   filmTitle,
+  cinemaHref,
 }: {
   venue: VenueSummary;
   showtimes: Showtime[];
   filmTitle: string;
+  /** The cinema page link, carrying the compatible selections. */
+  cinemaHref: string;
 }) {
   const note = sharedNote(showtimes);
   const place = venuePlaceLabel(venue);
@@ -28,7 +31,7 @@ export function VenueShowtimes({
     <div className="grid gap-3 py-4 md:grid-cols-[13rem_1fr] md:gap-6">
       <div>
         <Link
-          href={`/cinemas/${venue.slug}`}
+          href={cinemaHref}
           className="font-medium transition-colors hover:text-gold"
         >
           {venue.name}

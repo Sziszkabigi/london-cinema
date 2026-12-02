@@ -22,6 +22,10 @@ helpers such as converting times to London time.
   since Stage 3. Also the filter UI helpers shared by server and browser
   (Stage 4): `cinemaChoices`, `cinemasWithinAreas`, `matchesCinemaSearch`
   and `selectionSummary`.
+- `listing-links.ts`: every link that carries selections (Stage 5): What's
+  on date, search and page links, film and cinema page links (only the
+  selections each page uses), chips, empty-state actions and canonical
+  redirects (keeping UTMs).
 - `tracking-params.ts`: standard UTM parameters, kept through What's on's
   canonical redirect (after the filters) but never part of the filters,
   the canonical URL or the links the app builds. Nothing reads them yet.
@@ -33,7 +37,7 @@ helpers such as converting times to London time.
 - `films-list.ts`: the Films page. `mergeFilmShowings` sorts by title,
   ignoring a leading "The", "A" or "An".
 - `venues.ts`: chain labels, `groupVenuesByRegion`, location labels (`venuePlaceLabel`, `venueLocationLine`), `mapUrl` (a Google Maps
-  link; no API key, nothing is sent until clicked) and `cinemaHref`.
+  link; no API key, nothing is sent until clicked).
 - `slug.ts`: `isSlug`, the URL slug format check, used before any lookup.
 - `regions.ts`: the seven broad London regions (ADR 0003): ids (stored in
   `venues.area` and used in URLs as `?area=`), labels, and the

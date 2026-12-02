@@ -259,6 +259,27 @@ Each stage is small, testable on its own, and ends with `pnpm check`,
 
 - **Accept:** unit tests for every link builder; e2e: select → change date
   → search → open a film → date and filters intact.
+- **Done (2026-12-02):**
+  - `src/domain/listing-links.ts` builds every link that carries
+    selections (date, search, pagination, film, cinema, chips, "Show all",
+    empty-state actions, canonical redirects); 19 unit tests.
+  - Film pages apply areas, cinemas, time (London hours, any day) and
+    format (`getUpcomingScreenings` filters, 5 new database tests). The
+    date is kept for links back; links from What's on jump to that day
+    (`#day-…`). One date at a time remains Stage 8.
+  - Cinema pages apply time and format. Both pages show chips with "Show
+    all", redirect to their canonical URL (keeping UTMs), and are
+    `noindex, follow` when parameterised.
+  - What's on's empty state keeps the selections: "Try <next day>", "Any
+    time of day", "All formats", "Clear search", then "Clear filters"; a
+    selected cinema with nothing that day stays selected and is named.
+  - Back/forward: the search box resyncs from the URL (the filter bar
+    already did).
+  - Pagination (Stage 7) will use `pageHref`, which keeps every selection.
+  - `e2e/navigation.spec.ts`: 18 browser tests (desktop, mobile, no
+    JavaScript), plus axe on filtered film and cinema pages and the empty
+    state.
+  - Absolute canonical URLs: `docs/deployment-checklist.md` (option A).
 
 ### Stage 6: Dates across the whole range
 
@@ -345,7 +366,8 @@ Each stage is small, testable on its own, and ends with `pnpm check`,
 
 - Filtered, dated and paginated pages keep `robots: noindex, follow`.
 - `/films/<slug>` and `/cinemas/<slug>` stay canonical (a `rel=canonical`
-  link on parameterised versions).
+  link on parameterised versions). The tags need absolute URLs, so they are
+  added at deployment: a mandatory item of `docs/deployment-checklist.md`.
 - Pagination uses real links, so everything stays crawlable without
   JavaScript.
 

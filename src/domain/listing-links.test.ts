@@ -1,0 +1,284 @@
+import { describe, expect, it } from "vitest";
+import {
+  canonicalRedirect,
+  cinemaPageFilters,
+  cinemaPageHref,
+  clearFiltersHref,
+  dateHref,
+  emptyStateActions,
+  filmHref,
+  filmPageFilters,
+  filterChips,
+  pageHref,
+  requestedHref,
+  whatsOnHref,
+  withSearch,
+} from "./listing-links";
+import {
+  type ListingFilters,
+  listingFiltersHref,
+  parseListingFilters,
+} from "./listing-filters";
+import type { RegionId } from "./regions";
+
+const today = "2026-12-02";
+const tomorrow = "2026-12-03";
+
+/** Everything selected, on page 3. */
+const full: ListingFilters = {
+  date: tomorrow,
+  q: "dune",
+  areas: ["central", "north"],
+  cinemas: ["picturehouse-central", "vue-islington"],
+  format: "imax",
+  time: "evening",
+  page: 3,
+};
+const fullQuery =
+  "q=dune&area=central&area=north&cinema=picturehouse-central&cinema=vue-islington&format=imax&time=evening";
+
+const regionOf = new Map<string, RegionId | null>([
+  ["picturehouse-central", "central"],
+  ["vue-islington", "north"],
+]);
+const cinemaName = new Map([
+  ["picturehouse-central", "Picturehouse Central"],
+  ["vue-islington", "Vue Islington"],
+]);
+
+/** Parses a built href back into filters (the server's view of the link). */
+function parse(href: string, at = today): ListingFilters {
+  const url = new URL(href, "http://x");
+  const raw: Record<string, string[]> = {};
+  for (const [k, v] of url.searchParams) (raw[k] ??= []).push(v);
+  return parseListingFilters(raw, at);
+}
+
+describe("What's on links", () => {
+  it("whatsOnHref keeps every selection but the page", () => {
+    expect(whatsOnHref(full, today)).toBe(`/?date=${tomorrow}&${fullQuery}`);
+  });
+
+  it("dateHref changes only the date (and resets the page)", () => {
+    expect(dateHref(full, "2026-12-05", today)).toBe(
+      `/?date=2026-12-05&${fullQuery}`,
+    );
+    // Today is written as no date at all.
+    expect(dateHref(full, today, today)).toBe(`/?${fullQuery}`);
+  });
+
+  it("dateHref keeps a selected cinema even if it has nothing that day", () => {
+    const f: ListingFilters = { date: today, areas: [], cinemas: ["x-y"] };
+    expect(dateHref(f, tomorrow, today)).toBe(`/?date=${tomorrow}&cinema=x-y`);
+  });
+
+  it("withSearch sets or clears the search, keeping the rest, page 1", () => {
+    expect(listingFiltersHref(withSearch(full, "alien"), today)).toBe(
+      `/?date=${tomorrow}&q=alien&${fullQuery.slice("q=dune&".length)}`,
+    );
+    const cleared = withSearch(full, undefined);
+    expect(cleared.q).toBeUndefined();
+    expect(cleared.page).toBeUndefined();
+    expect(cleared.cinemas).toEqual(full.cinemas);
+  });
+
+  it("pageHref keeps every selection; page 1 has no parameter", () => {
+    expect(pageHref(full, 4, today)).toBe(
+      `/?date=${tomorrow}&${fullQuery}&page=4`,
+    );
+    expect(pageHref(full, 1, today)).toBe(`/?date=${tomorrow}&${fullQuery}`);
+  });
+
+  it("every What's on link parses back to the same selections", () => {
+    for (const href of [
+      whatsOnHref(full, today),
+      dateHref(full, "2026-12-05", today),
+      pageHref(full, 2, today),
+    ]) {
+      const back = parse(href);
+      expect(back.areas).toEqual(full.areas);
+      expect(back.cinemas).toEqual(full.cinemas);
+      expect(back.time).toBe(full.time);
+      expect(back.format).toBe(full.format);
+      expect(back.q).toBe(full.q);
+    }
+  });
+});
+
+describe("film and cinema page links", () => {
+  it("film pages get date, areas, cinemas, time and format (no search, no page)", () => {
+    expect(filmPageFilters(full)).toEqual({
+      date: tomorrow,
+      areas: full.areas,
+      cinemas: full.cinemas,
+      time: "evening",
+      format: "imax",
+    });
+    expect(filmHref("dune-part-two-2024", full, today)).toBe(
+      `/films/dune-part-two-2024?date=${tomorrow}&area=central&area=north&cinema=picturehouse-central&cinema=vue-islington&format=imax&time=evening#day-${tomorrow}`,
+    );
+  });
+
+  it("film links jump to the day, except today (the top of the page)", () => {
+    const plain: ListingFilters = { date: today, areas: [], cinemas: [] };
+    expect(filmHref("dune", plain, today)).toBe("/films/dune");
+    expect(filmHref("dune", { ...plain, date: tomorrow }, today)).toBe(
+      `/films/dune?date=${tomorrow}#day-${tomorrow}`,
+    );
+  });
+
+  it("cinema pages get date, time and format only", () => {
+    expect(cinemaPageFilters(full)).toEqual({
+      date: tomorrow,
+      areas: [],
+      cinemas: [],
+      time: "evening",
+      format: "imax",
+    });
+    expect(cinemaPageHref("vue-islington", full, today)).toBe(
+      `/cinemas/vue-islington?date=${tomorrow}&format=imax&time=evening`,
+    );
+    expect(
+      cinemaPageHref(
+        "vue-islington",
+        { date: today, areas: [], cinemas: [] },
+        today,
+      ),
+    ).toBe("/cinemas/vue-islington");
+  });
+});
+
+describe("filterChips", () => {
+  const options = { path: "/", today, cinemaName, regionOf };
+
+  it("one chip per selection of the given kinds, each removing only it", () => {
+    const chips = filterChips(full, {
+      ...options,
+      kinds: ["areas", "cinemas", "time", "format"],
+    });
+    expect(chips.map((c) => c.label)).toEqual([
+      "Central",
+      "North",
+      "Picturehouse Central",
+      "Vue Islington",
+      "Evening (17:00–21:00)",
+      "IMAX",
+    ]);
+    const time = chips.find((c) => c.key === "time:evening");
+    expect(parse(time?.href ?? "")).toEqual({
+      ...full,
+      page: undefined,
+      time: undefined,
+    });
+  });
+
+  it("removing an area also removes the cinemas only it allowed", () => {
+    const [central] = filterChips(full, { ...options, kinds: ["areas"] });
+    const after = parse(central.href);
+    expect(after.areas).toEqual(["north"]);
+    expect(after.cinemas).toEqual(["vue-islington"]);
+  });
+
+  it("removing the last area keeps every cinema (all areas allow them)", () => {
+    const f: ListingFilters = {
+      date: today,
+      areas: ["north"],
+      cinemas: ["vue-islington"],
+    };
+    const [north] = filterChips(f, { ...options, kinds: ["areas"] });
+    expect(north.href).toBe("/?cinema=vue-islington");
+  });
+
+  it("builds links for any page and only the requested kinds", () => {
+    const chips = filterChips(full, {
+      ...options,
+      path: "/cinemas/vue-islington",
+      kinds: ["time", "format"],
+    });
+    expect(chips.map((c) => c.href)).toEqual([
+      `/cinemas/vue-islington?date=${tomorrow}&${fullQuery}`.replace(
+        "&time=evening",
+        "",
+      ),
+      `/cinemas/vue-islington?date=${tomorrow}&${fullQuery}`.replace(
+        "&format=imax",
+        "",
+      ),
+    ]);
+  });
+
+  it("clearFiltersHref keeps only the date", () => {
+    expect(clearFiltersHref(full, today)).toBe(`/?date=${tomorrow}`);
+    expect(clearFiltersHref(full, today, "/films/dune")).toBe(
+      `/films/dune?date=${tomorrow}`,
+    );
+  });
+});
+
+describe("emptyStateActions", () => {
+  const range = { today, lastDate: "2026-12-15" };
+
+  it("offers the next day and each removable filter, keeping the rest", () => {
+    const actions = emptyStateActions(full, range, "2026-12-04");
+    expect(actions.map((a) => a.kind)).toEqual([
+      "next-day",
+      "any-time",
+      "all-formats",
+      "clear-search",
+      "clear",
+    ]);
+    const byKind = Object.fromEntries(actions.map((a) => [a.kind, a.href]));
+    expect(parse(byKind["next-day"])).toEqual({
+      ...full,
+      date: "2026-12-04",
+      page: undefined,
+    });
+    expect(parse(byKind["any-time"]).time).toBeUndefined();
+    expect(parse(byKind["any-time"]).cinemas).toEqual(full.cinemas);
+    expect(parse(byKind["all-formats"]).format).toBeUndefined();
+    expect(parse(byKind["clear-search"]).q).toBeUndefined();
+    expect(parse(byKind["clear-search"]).areas).toEqual(full.areas);
+    expect(byKind.clear).toBe(`/?date=${tomorrow}`);
+  });
+
+  it("leaves out the next day beyond the selectable range", () => {
+    const actions = emptyStateActions(
+      { date: "2026-12-15", areas: ["north"], cinemas: [] },
+      range,
+      "2026-12-16",
+    );
+    expect(actions.map((a) => a.kind)).toEqual(["clear"]);
+  });
+});
+
+describe("canonicalRedirect", () => {
+  it("is null for a canonical URL, with or without UTM parameters", () => {
+    expect(canonicalRedirect("/", { area: "north" }, "/?area=north")).toBe(
+      null,
+    );
+    expect(
+      canonicalRedirect(
+        "/films/dune",
+        { date: tomorrow, utm_source: "x" },
+        `/films/dune?date=${tomorrow}`,
+      ),
+    ).toBe(null);
+  });
+
+  it("redirects anything else to the canonical URL, keeping UTMs", () => {
+    expect(
+      canonicalRedirect(
+        "/films/dune",
+        { utm_source: "x", q: "dune", date: tomorrow },
+        `/films/dune?date=${tomorrow}`,
+      ),
+    ).toBe(`/films/dune?date=${tomorrow}&utm_source=x`);
+  });
+
+  it("requestedHref rebuilds repeated parameters in order", () => {
+    expect(requestedHref("/", { area: ["north", "central"], q: "a b" })).toBe(
+      "/?area=north&area=central&q=a+b",
+    );
+    expect(requestedHref("/cinemas/x", {})).toBe("/cinemas/x");
+  });
+});

@@ -8,7 +8,8 @@ import {
   listingFiltersHref,
   parseListingFilters,
 } from "@/domain/listing-filters";
-import { HiddenFilterInputs, toRaw } from "./hidden-filter-inputs";
+import { withSearch } from "@/domain/listing-links";
+import { HiddenFilterInputs } from "./hidden-filter-inputs";
 
 /**
  * Search films or cinemas.
@@ -16,7 +17,8 @@ import { HiddenFilterInputs, toRaw } from "./hidden-filter-inputs";
  * Progressive enhancement: this is a real GET form, with hidden inputs that
  * carry the other filters, so it works without JavaScript. With JavaScript,
  * submitting navigates client-side to the clean, canonical URL instead.
- * Search applies on Enter or the button, not on every keystroke.
+ * Search applies on Enter or the button, not on every keystroke, and keeps
+ * every other selection (areas, cinemas, time, format, date).
  */
 export function SearchBar({
   filters,
@@ -31,16 +33,13 @@ export function SearchBar({
   function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const q = new FormData(event.currentTarget).get("q");
-    // Re-validate through the same parser the server uses. A new search
-    // starts again at page 1.
-    const next = parseListingFilters(
-      {
-        ...toRaw(filters),
-        q: typeof q === "string" ? q : undefined,
-        page: undefined,
-      },
+    // Re-validate the text through the same parser the server uses. A new
+    // search keeps every other selection and starts again at page 1.
+    const parsed = parseListingFilters(
+      { q: typeof q === "string" ? q : undefined },
       today,
     );
+    const next = withSearch(filters, parsed.q);
     startTransition(() => {
       router.push(listingFiltersHref(next, today), { scroll: false });
     });
@@ -56,7 +55,10 @@ export function SearchBar({
       className="flex gap-2"
     >
       <HiddenFilterInputs filters={filters} except={["q", "page"]} />
+      {/* Keyed by the applied search, so the field shows the URL's text
+          again after back/forward navigation (it's uncontrolled). */}
       <SearchField
+        key={filters.q ?? ""}
         label="Search films or cinemas"
         placeholder="Search films or cinemas"
         defaultValue={filters.q}

@@ -16,6 +16,12 @@ Reusable React UI components (screening lists, film cards, filters, ...).
   - `size="small"` shows an initial on mobile (listing cards).
   - `size="large"` always shows the title (film page).
 - `listings/`: the What's on building blocks:
+  - Every link that carries selections comes from
+    `src/domain/listing-links.ts` (What's on, film and cinema pages, chips,
+    empty states).
+  - `FilterChipList` and `ActiveFilters` (`filter-chips.tsx`): removable
+    chips (plain links); `ActiveFilters` adds "Show all" (film and cinema
+    pages).
   - `SearchBar` and `FilterBar` (client): real GET forms that work without
     JavaScript. With JavaScript, they navigate client-side to the canonical
     URL (`listingFiltersHref`); without it, the page redirects there.
@@ -30,7 +36,11 @@ Reusable React UI components (screening lists, film cards, filters, ...).
   - `MultiSelectMenu` (client): a `<details>` dropdown styled like the
     selects. Escape closes it and returns focus; a click or Tab outside
     closes it. It floats over the page from md up only with JavaScript
-    (`data-dropdown-panel` in globals.css).
+    (`data-dropdown-panel` in globals.css). While it floats, `FilterBar`
+    makes the content it can cover (`data-dropdown-underlay`: the chips row
+    and the results) `inert`, like the page under a native `<select>`, so
+    no partly covered link is left too small to hit (WCAG 2.5.8) and a
+    click outside only closes the menu.
   - `HiddenFilterInputs`: carries the other filters through a no-JS submit.
   - `DateSelector({ selectedDate, today, hrefForDate })`: generic, used by
     What's on and cinema pages.
@@ -44,7 +54,8 @@ Reusable React UI components (screening lists, film cards, filters, ...).
   - `FilmListingCard`: `variant="venue"` on a cinema's page, which leaves
     out the cinema name and uses a smaller poster.
   - `DatePill`: one day link.
-  - `FilmListingCard`: poster plus showtimes grouped by cinema.
+  - `FilmListingCard`: poster plus showtimes grouped by cinema. Its `links`
+    prop builds the film (and cinema) links with the page's selections.
   - `VenueShowtimes`: one cinema's times; a note shared by all of them is
     shown once.
   - `ShowtimeButton`: a booking link in a new tab, or a non-link "Sold out".

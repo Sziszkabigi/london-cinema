@@ -22,13 +22,19 @@ import { VenueShowtimes } from "./venue-showtimes";
  */
 export function FilmListingCard({
   listing,
+  links,
   variant = "whats-on",
 }: {
   listing: FilmListing;
+  /**
+   * Link builders that carry the page's selections (listing-links.ts):
+   * the film page, and (What's on) each cinema's page.
+   */
+  links: { film: (slug: string) => string; cinema?: (slug: string) => string };
   variant?: "whats-on" | "venue";
 }) {
   const { film, venues } = listing;
-  const filmHref = `/films/${film.slug}`;
+  const filmHref = links.film(film.slug);
 
   return (
     <article
@@ -81,6 +87,9 @@ export function FilmListingCard({
               venue={venue}
               showtimes={showtimes}
               filmTitle={film.title}
+              cinemaHref={
+                links.cinema?.(venue.slug) ?? `/cinemas/${venue.slug}`
+              }
             />
           ))}
         </div>

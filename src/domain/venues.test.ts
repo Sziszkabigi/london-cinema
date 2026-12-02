@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
   chainLabel,
-  cinemaHref,
   groupVenuesByRegion,
   mapUrl,
   type VenueListItem,
@@ -99,17 +98,6 @@ describe("mapUrl", () => {
       }),
     ).toBe(
       "https://www.google.com/maps/search/?api=1&query=BFI%20Southbank%2C%20Belvedere%20Road%2C%20London%20SE1%208XT",
-    );
-  });
-});
-
-describe("cinemaHref", () => {
-  test("omits the date when it's today", () => {
-    expect(cinemaHref("vue-islington", "2026-11-30", "2026-11-30")).toBe(
-      "/cinemas/vue-islington",
-    );
-    expect(cinemaHref("vue-islington", "2026-12-02", "2026-11-30")).toBe(
-      "/cinemas/vue-islington?date=2026-12-02",
     );
   });
 });

@@ -11,6 +11,18 @@ const PAGES = [
   ["Film page", "/films/dune-part-two-2024"],
   ["Cinema page", `/cinemas/vue-islington?date=${tomorrow}`],
   ["Not found", "/films/no-such-film"],
+  [
+    "Film page, filtered (chips)",
+    `/films/dune-part-two-2024?date=${tomorrow}&area=central&cinema=vue-islington&time=evening`,
+  ],
+  [
+    "Cinema page, filtered (chips)",
+    `/cinemas/vue-islington?date=${tomorrow}&format=imax&time=evening`,
+  ],
+  [
+    "What's on, empty with filters",
+    `/?date=${tomorrow}&q=godfather&cinema=bfi-southbank&time=morning`,
+  ],
 ] as const;
 
 for (const [name, path] of PAGES) {

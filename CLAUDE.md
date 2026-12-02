@@ -36,6 +36,7 @@ pnpm dev          # local dev server, http://localhost:3000
 pnpm check        # lint + typecheck + format:check + test (run before handing over)
 pnpm test         # Vitest, single run (pure tests, no database)
 pnpm test:e2e     # browser tests (Playwright + axe) on an isolated, freshly seeded <db>_e2e and a build on :3100
+bash e2e/ci-local.sh [args] # the same browser tests as GitHub CI, in Docker (Linux, Playwright's Chromium, throwaway DB); optional
 pnpm test:db      # database integration tests on <db>_test (needs pnpm db:up; never touches the app DB)
 pnpm format       # Prettier, write
 pnpm build        # production build

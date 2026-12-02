@@ -1,20 +1,30 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { DateSelector } from "@/components/listings/date-selector";
+import { ActiveFilters } from "@/components/listings/filter-chips";
 import { FilmListingCard } from "@/components/listings/film-listing-card";
 import { Container } from "@/components/ui/container";
 import { EmptyState } from "@/components/ui/empty-state";
 import { describeDay } from "@/domain/display";
 import { addDays, londonDateOf, londonLocalToUtc } from "@/domain/london-time";
-import { isSlug } from "@/domain/slug";
 import {
-  chainLabel,
-  cinemaHref,
-  mapUrl,
-  venueLocationLine,
-} from "@/domain/venues";
-import { DATE_RANGE_DAYS, first, parseDate } from "@/domain/whats-on-filters";
+  hasActiveListingFilters,
+  type ListingFilters,
+  listingFiltersHref,
+  parseListingFilters,
+} from "@/domain/listing-filters";
+import {
+  canonicalRedirect,
+  cinemaPageFilters,
+  cinemaPageHref,
+  clearFiltersHref,
+  filmHref,
+  filterChips,
+} from "@/domain/listing-links";
+import { isSlug } from "@/domain/slug";
+import { chainLabel, mapUrl, venueLocationLine } from "@/domain/venues";
+import { DATE_RANGE_DAYS } from "@/domain/whats-on-filters";
 import {
   getNextScreeningAt,
   getVenueBySlug,
@@ -24,21 +34,33 @@ import { getWhatsOn } from "@/queries/whats-on";
 
 export async function generateMetadata({
   params,
+  searchParams,
 }: PageProps<"/cinemas/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   // getVenueBySlug is cached per request, so the page below reuses this result.
   const venue = isSlug(slug) ? await getVenueBySlug(slug) : null;
   if (!venue) return { title: "Cinema not found" };
+  const filters = cinemaPageFilters(
+    parseListingFilters(await searchParams, londonDateOf(new Date())),
+  );
   return {
     title: venue.name,
     description: `Showtimes at ${venue.name}, ${venue.address}.`,
+    // Dated and filtered versions are near-duplicates of the plain page:
+    // keep them out of search engines, but let crawlers follow links.
+    ...(filters.date !== londonDateOf(new Date()) ||
+    hasActiveListingFilters(filters)
+      ? { robots: { index: false, follow: true } }
+      : {}),
   };
 }
 
 /**
- * A cinema's details and its films and showtimes for the selected date.
- * The cinema's details and the date selector are sent immediately; the
- * showtimes stream in. Reading `searchParams` makes this render per request.
+ * A cinema's details and its films and showtimes for the selected date,
+ * optionally narrowed by time of day and format (carried from What's on,
+ * shown as removable chips). Rendered completely before it's sent (no
+ * streaming), so it works without JavaScript. Reading `searchParams` makes
+ * this render per request.
  */
 export default async function CinemaPage({
   params,
@@ -54,8 +76,23 @@ export default async function CinemaPage({
 
   const now = new Date();
   const today = londonDateOf(now);
-  const date = parseDate(first((await searchParams).date), today);
+  // Only what this page uses (date, time, format); anything else is dropped
+  // by the canonical redirect, which keeps standard UTM parameters.
+  const raw = await searchParams;
+  const filters = cinemaPageFilters(parseListingFilters(raw, today));
+  const path = `/cinemas/${venue.slug}`;
+  const target = canonicalRedirect(
+    path,
+    raw,
+    listingFiltersHref(filters, today, path),
+  );
+  if (target) redirect(target);
   const location = venueLocationLine(venue);
+  const chips = filterChips(filters, {
+    path,
+    today,
+    kinds: ["time", "format"],
+  });
 
   return (
     <Container className="space-y-10 py-10 sm:py-14">
@@ -91,16 +128,25 @@ export default async function CinemaPage({
         </ul>
       </header>
 
-      <DateSelector
-        selectedDate={date}
-        today={today}
-        hrefForDate={(d) => cinemaHref(venue.slug, d, today)}
-      />
+      <div className="space-y-5">
+        <DateSelector
+          selectedDate={filters.date}
+          today={today}
+          // Changing the date keeps the time and format.
+          hrefForDate={(d) =>
+            cinemaPageHref(venue.slug, { ...filters, date: d }, today)
+          }
+        />
+        <ActiveFilters
+          chips={chips}
+          label="Active filters"
+          clearHref={clearFiltersHref(filters, today, path)}
+        />
+      </div>
 
-      {/* Rendered before the page is sent, so it works without JavaScript. */}
       <VenueListings
         venue={{ id: venue.id, slug: venue.slug, name: venue.name }}
-        date={date}
+        filters={filters}
         today={today}
         now={now}
       />
@@ -110,19 +156,22 @@ export default async function CinemaPage({
 
 async function VenueListings({
   venue,
-  date,
+  filters,
   today,
   now,
 }: {
   venue: { id: number; slug: string; name: string };
-  date: string;
+  filters: ListingFilters;
   today: string;
   now: Date;
 }) {
+  const { date } = filters;
+  const filtered = hasActiveListingFilters(filters);
   // Reuse the What's on query, filtered to this cinema: same date handling,
-  // same "hide started screenings", same grouping.
+  // same "hide started screenings", same time and format filters, same
+  // grouping.
   const [listings, fresh] = await Promise.all([
-    getWhatsOn({ date, areas: [], cinemas: [venue.slug] }, now),
+    getWhatsOn({ ...filters, cinemas: [venue.slug] }, now),
     hasFreshListings(venue.id, now),
   ]);
   const showtimeCount = listings.reduce((n, l) => n + l.showtimeCount, 0);
@@ -130,8 +179,9 @@ async function VenueListings({
 
   // For the empty state: the next day this cinema has screenings, if it's
   // within the selectable range.
+  // (Not with filters: the next screening might not match them.)
   let nextDate: string | null = null;
-  if (listings.length === 0) {
+  if (listings.length === 0 && !filtered) {
     const endOfDay = londonLocalToUtc(addDays(date, 1), "00:00");
     const next = await getNextScreeningAt(
       venue.id,
@@ -172,6 +222,21 @@ async function VenueListings({
             the cinema&apos;s own website.
           </p>
         </EmptyState>
+      ) : listings.length === 0 && filtered ? (
+        <EmptyState title="No screenings match your filters">
+          <p>
+            {venue.name} has nothing{" "}
+            {date === today ? "more today" : "on this day"} at the selected time
+            of day or format.
+          </p>
+          <Link
+            href={clearFiltersHref(filters, today, `/cinemas/${venue.slug}`)}
+            scroll={false}
+            className="mt-5 inline-block rounded-md border border-gold/60 px-4 py-2 text-sm font-medium text-gold transition-colors hover:bg-gold hover:text-background"
+          >
+            Show all screenings
+          </Link>
+        </EmptyState>
       ) : listings.length === 0 ? (
         <EmptyState
           title={
@@ -187,7 +252,11 @@ async function VenueListings({
           </p>
           {nextDate && (
             <Link
-              href={cinemaHref(venue.slug, nextDate, today)}
+              href={cinemaPageHref(
+                venue.slug,
+                { ...filters, date: nextDate },
+                today,
+              )}
               scroll={false}
               className="mt-5 inline-block rounded-md border border-gold/60 px-4 py-2 text-sm font-medium text-gold transition-colors hover:bg-gold hover:text-background"
             >
@@ -199,7 +268,14 @@ async function VenueListings({
         <ol className="space-y-4">
           {listings.map((listing) => (
             <li key={listing.film.slug}>
-              <FilmListingCard listing={listing} variant="venue" />
+              <FilmListingCard
+                listing={listing}
+                variant="venue"
+                links={{
+                  // The film page with this date, time and format.
+                  film: (slug) => filmHref(slug, filters, today),
+                }}
+              />
             </li>
           ))}
         </ol>

@@ -10,8 +10,11 @@ import {
 import type { FilmListing } from "@/domain/listings";
 import { londonLocalToUtc } from "@/domain/london-time";
 import { resetDatabase } from "@/test/db";
+import { eq } from "drizzle-orm";
+import { getUpcomingScreenings } from "./film";
 import {
   getListingFilterOptions,
+  getVenueDirectory,
   getVenueRegions,
   getWhatsOn,
 } from "./whats-on";
@@ -73,6 +76,8 @@ const SCREENINGS: [string, string, string, string[], string?][] = [
   // Today: one already started, one still to come.
   ["central-one", "alien", "11:00", [], TODAY],
   ["central-one", "alien", "13:00", [], TODAY],
+  // Summer (BST): 21:30 London is 20:30 UTC, so "late" must use London time.
+  ["central-one", "dune", "21:30", [], "2027-07-01"],
 ];
 
 async function seedFixture() {
@@ -452,5 +457,103 @@ describe("from URL to results", () => {
       "northwest-one",
       "west-one",
     ]);
+  });
+});
+
+describe("getUpcomingScreenings with film page filters", () => {
+  async function duneId(): Promise<number> {
+    const [row] = await getDb()
+      .select({ id: films.id })
+      .from(films)
+      .where(eq(films.slug, "dune"));
+    return row.id;
+  }
+  /** "venue YYYY-MM-DD HH:MM" for every showtime (London time), sorted. */
+  const shown = (days: Awaited<ReturnType<typeof getUpcomingScreenings>>) =>
+    days
+      .flatMap((d) =>
+        d.venues.flatMap((v) =>
+          v.showtimes.map(
+            (s) =>
+              `${v.venue.slug} ${d.date} ${s.startsAt.toLocaleTimeString("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit" })}`,
+          ),
+        ),
+      )
+      .sort();
+
+  test("no filters: every upcoming, fresh screening on every day", async () => {
+    expect(shown(await getUpcomingScreenings(await duneId(), NOW))).toEqual([
+      "central-one 2027-01-11 13:00",
+      "central-one 2027-01-11 19:00",
+      "central-one 2027-07-01 21:30",
+      "central-two 2027-01-11 14:00",
+      "northwest-one 2027-01-11 20:00",
+      "nowhere 2027-01-11 15:00",
+    ]);
+  });
+
+  test("areas OR, cinemas OR, AND between them", async () => {
+    const id = await duneId();
+    expect(
+      shown(
+        await getUpcomingScreenings(id, NOW, {
+          areas: ["north-west", "west"],
+          cinemas: [],
+        }),
+      ),
+    ).toEqual(["northwest-one 2027-01-11 20:00"]);
+    expect(
+      shown(
+        await getUpcomingScreenings(id, NOW, {
+          areas: ["central"],
+          cinemas: ["central-two", "northwest-one"],
+        }),
+      ),
+    ).toEqual(["central-two 2027-01-11 14:00"]);
+  });
+
+  test("time of day uses London hours, in GMT and in BST", async () => {
+    const id = await duneId();
+    const at = (time: "morning" | "afternoon" | "evening" | "late") =>
+      getUpcomingScreenings(id, NOW, { areas: [], cinemas: [], time });
+    expect(shown(await at("afternoon"))).toEqual([
+      "central-one 2027-01-11 13:00",
+      "central-two 2027-01-11 14:00",
+      "nowhere 2027-01-11 15:00",
+    ]);
+    expect(shown(await at("evening"))).toEqual([
+      "central-one 2027-01-11 19:00",
+      "northwest-one 2027-01-11 20:00",
+    ]);
+    // 21:30 BST is 20:30 UTC: late, not evening.
+    expect(shown(await at("late"))).toEqual(["central-one 2027-07-01 21:30"]);
+    expect(shown(await at("morning"))).toEqual([]);
+  });
+
+  test("format, combined with the others", async () => {
+    expect(
+      shown(
+        await getUpcomingScreenings(await duneId(), NOW, {
+          areas: ["central"],
+          cinemas: [],
+          format: "imax",
+        }),
+      ),
+    ).toEqual(["central-one 2027-01-11 13:00"]);
+  });
+});
+
+describe("getVenueDirectory", () => {
+  test("every venue's name and region (unknown values count as none)", async () => {
+    const directory = await getVenueDirectory();
+    expect(directory.get("northwest-one")).toEqual({
+      name: "Northwest One",
+      region: "north-west",
+    });
+    expect(directory.get("nowhere")).toEqual({
+      name: "Nowhere Cinema",
+      region: null,
+    });
+    expect(directory.size).toBe(VENUES.length);
   });
 });

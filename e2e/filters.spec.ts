@@ -20,7 +20,8 @@ async function listedCinemas(page: Page): Promise<string[]> {
   const hrefs = await page
     .locator("main a[href^='/cinemas/']")
     .evaluateAll((as) => as.map((a) => a.getAttribute("href") ?? ""));
-  return [...new Set(hrefs.map((h) => h.split("/").pop()))].sort() as string[];
+  // "/cinemas/vue-islington?date=…" → "vue-islington"
+  return [...new Set(hrefs.map((h) => h.split(/[/?#]/)[2]))].sort();
 }
 
 /** The query string after the path, e.g. "date=…&area=central". */
@@ -152,6 +153,40 @@ test.describe("filters on desktop (with JavaScript)", () => {
     );
   });
 
+  test("an open dropdown makes the content it floats over inert; a click there only closes it", async ({
+    page,
+  }) => {
+    const url = `/?date=${tomorrow}&area=central&cinema=picturehouse-central&cinema=vue-islington`;
+    await page.goto(url);
+    const underlay = page.locator("[data-dropdown-underlay]");
+    await expect(underlay).toHaveCount(2); // the chips row and the results
+    const inert = () =>
+      underlay.evaluateAll((els) => els.map((el) => (el as HTMLElement).inert));
+
+    // The first chip, left of the Cinema dropdown, stays visible but inert.
+    const chipBox = await page
+      .getByRole("link", { name: "Remove Central" })
+      .boundingBox();
+    await menu(page, "Cinema").click();
+    await expect(page.locator("details[open]")).toHaveCount(1);
+    expect(await inert()).toEqual([true, true]);
+
+    // Clicking the visible chip only closes the menu (no navigation).
+    await page.mouse.click(
+      chipBox!.x + chipBox!.width / 2,
+      chipBox!.y + chipBox!.height / 2,
+    );
+    await expect(page.locator("details[open]")).toHaveCount(0);
+    expect(await inert()).toEqual([false, false]);
+    expect(page.url()).toMatch(new RegExp(`${url.replace(/[?]/g, "\\?")}$`));
+
+    // Closed: the chip works again.
+    await page.getByRole("link", { name: "Remove Central" }).click();
+    await expect(page).toHaveURL(
+      `/?date=${tomorrow}&cinema=picturehouse-central&cinema=vue-islington`,
+    );
+  });
+
   test("Clear filters keeps the date", async ({ page }) => {
     await page.goto(`/?date=${tomorrow}&area=central&time=evening`);
     await page.getByRole("link", { name: "Clear filters" }).click();
@@ -266,6 +301,13 @@ test.describe("filters on mobile (with JavaScript)", () => {
     await menu(page, "Area").click();
     await page.getByRole("checkbox", { name: "Central" }).check();
     await menu(page, "Cinema").click();
+    // In the page flow on mobile: it covers nothing, so nothing is inert
+    // (here only the results exist: no chips before "Show results").
+    const inertStates = await page
+      .locator("[data-dropdown-underlay]")
+      .evaluateAll((els) => els.map((el) => (el as HTMLElement).inert));
+    expect(inertStates.length).toBeGreaterThan(0);
+    expect(inertStates.every((isInert) => !isInert)).toBe(true);
     await page.getByRole("checkbox", { name: "Vue Islington" }).check();
     await page.getByLabel("Time", { exact: true }).selectOption("evening");
     await page.waitForTimeout(800); // absence check: nothing applies yet

@@ -25,6 +25,20 @@ export const TIME_OF_DAY_LABELS: Record<TimeOfDay, string> = {
   late: "Late (from 21:00)",
 };
 
+/**
+ * A time of day as London hours: from (inclusive) and to (exclusive, null =
+ * midnight). For filtering screenings across many days at once (film
+ * pages), where one UTC range per day isn't practical.
+ */
+export function timeOfDayHours(timeOfDay: TimeOfDay): {
+  from: number;
+  to: number | null;
+} {
+  const { from, to } = RANGES[timeOfDay];
+  const hour = (hhmm: string) => Number(hhmm.slice(0, 2));
+  return { from: hour(from), to: to === null ? null : hour(to) };
+}
+
 export function isTimeOfDay(value: string): value is TimeOfDay {
   return (TIMES_OF_DAY as readonly string[]).includes(value);
 }

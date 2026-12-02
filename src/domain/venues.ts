@@ -113,8 +113,3 @@ export function mapUrl(venue: Pick<VenueListItem, "name" | "address">): string {
   const query = encodeURIComponent(`${venue.name}, ${venue.address}`);
   return `https://www.google.com/maps/search/?api=1&query=${query}`;
 }
-
-/** URL of a cinema's page; the date is left out when it's today. */
-export function cinemaHref(slug: string, date: string, today: string): string {
-  return date === today ? `/cinemas/${slug}` : `/cinemas/${slug}?date=${date}`;
-}

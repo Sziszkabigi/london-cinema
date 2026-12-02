@@ -14,13 +14,17 @@ writing SQL.
     region, neighbourhood and whether it has screenings that day (selected
     cinemas always included); and formats on the day. Not narrowed by time,
     format or search, so the controls stay stable.
+  - `getVenueDirectory()`: every venue's name and region (cached per
+    request), for chips; `getVenueRegions()` derives from it.
   - `getVenueRegions()`: every venue's region (cached per request), for
     `reconcileSelections` (drops unknown cinemas and cinemas outside the
     selected areas) before querying.
 - `film.ts`:
   - `getFilmBySlug(slug)`: wrapped in React's `cache()`, so a page and its
     `generateMetadata` share one query per request.
-  - `getUpcomingScreenings(filmId, now)`: every future screening, grouped by
+  - `getUpcomingScreenings(filmId, now, filters?)`: every future screening,
+    optionally narrowed by areas, cinemas, time of day (London hours, on
+    every day) and format, grouped by
     London date, then cinema.
 - `films.ts`: `listFilmsShowing({ q }, now)`: films with upcoming
   screenings, with their cinema count (`GROUP BY` and `COUNT(DISTINCT)`) and

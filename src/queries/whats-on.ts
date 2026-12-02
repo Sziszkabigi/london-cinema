@@ -117,21 +117,38 @@ export async function getWhatsOn(
   return groupFilmListings(rows);
 }
 
+/** A venue's name and region, for chips and `reconcileSelections`. */
+export type VenueDirectoryEntry = { name: string; region: RegionId | null };
+
 /**
- * Every venue's region, for `reconcileSelections` (dropping unknown cinemas
- * and cinemas outside the selected areas). Cached per request. Unknown
+ * Every venue's name and region, by slug. Cached per request. Unknown
  * stored region values count as no region.
  */
-export const getVenueRegions = cache(
-  async (): Promise<Map<string, RegionId | null>> => {
+export const getVenueDirectory = cache(
+  async (): Promise<Map<string, VenueDirectoryEntry>> => {
     const rows = await getDb()
-      .select({ slug: venues.slug, area: venues.area })
+      .select({ slug: venues.slug, name: venues.name, area: venues.area })
       .from(venues);
     return new Map(
-      rows.map((r) => [r.slug, r.area && isRegionId(r.area) ? r.area : null]),
+      rows.map((r) => [
+        r.slug,
+        {
+          name: r.name,
+          region: r.area && isRegionId(r.area) ? r.area : null,
+        },
+      ]),
     );
   },
 );
+
+/**
+ * Every venue's region, for `reconcileSelections` (dropping unknown cinemas
+ * and cinemas outside the selected areas). From the cached directory.
+ */
+export async function getVenueRegions(): Promise<Map<string, RegionId | null>> {
+  const directory = await getVenueDirectory();
+  return new Map([...directory].map(([slug, v]) => [slug, v.region]));
+}
 
 /**
  * Choices for the filter controls on the chosen day:

@@ -56,8 +56,9 @@ grouped by the phase expected to address them.
 - **No caching.** Every database page renders per request (by design, so
   `next build` needs no database). At deployment, decide between
   `unstable_cache`, Cache Components (`"use cache"`) and CDN caching.
-- **`metadataBase`, `sitemap.xml` and `robots.txt`** need the production
-  domain. Link-preview images (Open Graph) aren't designed yet.
+- **`metadataBase`, `rel=canonical`, `sitemap.xml` and `robots.txt`** need
+  the production domain. Absolute canonical URLs are a mandatory item of
+  `docs/deployment-checklist.md`. Link-preview images (Open Graph) aren't designed yet.
 - **The Neon driver choice** (postgres.js through the pooler, or Neon's
   serverless driver) is still open.
 - **Commercial use:** Vercel Hobby and the TMDB API terms are non-commercial

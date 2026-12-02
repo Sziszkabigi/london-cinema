@@ -8,17 +8,22 @@ import { WhatsOnEmptyState } from "@/components/listings/whats-on-empty-state";
 import { Container } from "@/components/ui/container";
 import { PageHeading } from "@/components/ui/page-heading";
 import { describeDay } from "@/domain/display";
-import { londonDateOf } from "@/domain/london-time";
 import {
-  all,
   hasActiveListingFilters,
+  type ListingFilterOptions,
   type ListingFilters,
   listingFiltersHref,
   parseListingFilters,
   reconcileSelections,
 } from "@/domain/listing-filters";
-import { trackingParams, withTrackingParams } from "@/domain/tracking-params";
-import type { RawSearchParams } from "@/domain/whats-on-filters";
+import {
+  canonicalRedirect,
+  cinemaPageHref,
+  dateHref,
+  filmHref,
+} from "@/domain/listing-links";
+import { addDays, londonDateOf } from "@/domain/london-time";
+import { DATE_RANGE_DAYS } from "@/domain/whats-on-filters";
 import {
   getListingFilterOptions,
   getVenueRegions,
@@ -46,8 +51,12 @@ export async function generateMetadata({
  *
  * The whole page is rendered before it's sent (no <Suspense> streaming), so
  * the filters and listings work without JavaScript: streamed content would
- * arrive hidden and need a script to appear. The two queries still run in
+ * arrive hidden and need a script to appear. The two queries run in
  * parallel. Reading `searchParams` makes this page render on every request.
+ *
+ * Every link carries the selections (src/domain/listing-links.ts): date
+ * links and search keep them all; film links carry the date, areas,
+ * cinemas, time and format; cinema links the date, time and format.
  */
 export default async function WhatsOnPage({ searchParams }: PageProps<"/">) {
   const now = new Date();
@@ -62,15 +71,19 @@ export default async function WhatsOnPage({ searchParams }: PageProps<"/">) {
 
   // One URL per result set: anything else (a form submitted without
   // JavaScript, reordered or duplicate parameters, invalid or incompatible
-  // values, today's date written out) redirects to the canonical URL.
-  // Standard UTM parameters are kept, after the filters (they never affect
-  // the filters, and the canonical URL itself never includes them).
-  // Loop-free: the target parses back to the same filters and parameters.
-  const target = withTrackingParams(
+  // values, today's date written out) redirects to the canonical URL,
+  // keeping standard UTM parameters.
+  const target = canonicalRedirect(
+    "/",
+    raw,
     listingFiltersHref(filters, today),
-    trackingParams(raw),
   );
-  if (requestedHref(raw) !== target) redirect(target);
+  if (target) redirect(target);
+
+  const [options, listings] = await Promise.all([
+    getListingFilterOptions(filters, now),
+    getWhatsOn(filters, now),
+  ]);
 
   return (
     <Container className="space-y-8 py-10 sm:py-14">
@@ -84,57 +97,51 @@ export default async function WhatsOnPage({ searchParams }: PageProps<"/">) {
         <DateSelector
           selectedDate={filters.date}
           today={today}
-          // Changing the date keeps the other filters.
-          hrefForDate={(date) =>
-            listingFiltersHref({ ...filters, date, page: undefined }, today)
-          }
+          // Changing the date keeps every selection.
+          hrefForDate={(date) => dateHref(filters, date, today)}
         />
-        <Filters filters={filters} today={today} now={now} />
+        <FilterBar filters={filters} today={today} options={options} />
       </div>
 
-      <Results filters={filters} today={today} now={now} />
+      <Results
+        filters={filters}
+        today={today}
+        options={options}
+        listings={listings}
+      />
     </Container>
   );
 }
 
-/** The requested URL, rebuilt from its parameters (in the order received). */
-function requestedHref(raw: RawSearchParams): string {
-  const params = new URLSearchParams();
-  for (const [name, value] of Object.entries(raw)) {
-    for (const v of all(value)) params.append(name, v);
-  }
-  const query = params.toString();
-  return query ? `/?${query}` : "/";
-}
-
-async function Filters({
+function Results({
   filters,
   today,
-  now,
+  options,
+  listings,
 }: {
   filters: ListingFilters;
   today: string;
-  now: Date;
+  options: ListingFilterOptions;
+  listings: Awaited<ReturnType<typeof getWhatsOn>>;
 }) {
-  const options = await getListingFilterOptions(filters, now);
-  return <FilterBar filters={filters} today={today} options={options} />;
-}
-
-async function Results({
-  filters,
-  today,
-  now,
-}: {
-  filters: ListingFilters;
-  today: string;
-  now: Date;
-}) {
-  const listings = await getWhatsOn(filters, now);
   const showtimeCount = listings.reduce((n, l) => n + l.showtimeCount, 0);
   const day = describeDay(filters.date, today);
+  const links = {
+    film: (slug: string) => filmHref(slug, filters, today),
+    cinema: (slug: string) => cinemaPageHref(slug, filters, today),
+  };
+  // Selected cinemas with nothing at all that day, for the empty state.
+  const idleCinemas = options.cinemas
+    .filter((c) => filters.cinemas.includes(c.slug) && !c.hasScreenings)
+    .map((c) => c.name);
 
   return (
-    <section aria-labelledby="results-heading" className="space-y-4">
+    <section
+      aria-labelledby="results-heading"
+      // Inert while a desktop filter dropdown floats over it (FilterBar).
+      data-dropdown-underlay
+      className="space-y-4"
+    >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 id="results-heading" className="font-display text-2xl">
           {day.label}
@@ -154,12 +161,17 @@ async function Results({
       </div>
 
       {listings.length === 0 ? (
-        <WhatsOnEmptyState filters={filters} today={today} />
+        <WhatsOnEmptyState
+          filters={filters}
+          today={today}
+          lastDate={addDays(today, DATE_RANGE_DAYS - 1)}
+          idleCinemas={idleCinemas}
+        />
       ) : (
         <ol className="space-y-4">
           {listings.map((listing) => (
             <li key={listing.film.slug}>
-              <FilmListingCard listing={listing} />
+              <FilmListingCard listing={listing} links={links} />
             </li>
           ))}
         </ol>

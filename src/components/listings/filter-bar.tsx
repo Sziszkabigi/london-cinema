@@ -11,13 +11,12 @@ import {
   useState,
   useTransition,
 } from "react";
-import { ChevronDownIcon, CloseIcon, FilterIcon } from "@/components/ui/icons";
+import { ChevronDownIcon, FilterIcon } from "@/components/ui/icons";
 import {
   activeFilterCount,
   type CinemaOption,
   cinemaChoices,
   cinemasWithinAreas,
-  clearAllFilters,
   hasActiveListingFilters,
   type ListingFilterOptions,
   type ListingFilters,
@@ -34,6 +33,8 @@ import {
   TIME_OF_DAY_LABELS,
   TIMES_OF_DAY,
 } from "@/domain/time-of-day";
+import { clearFiltersHref, filterChips } from "@/domain/listing-links";
+import { FilterChipList } from "./filter-chips";
 import { HiddenFilterInputs } from "./hidden-filter-inputs";
 import { MultiSelectMenu } from "./multi-select-menu";
 
@@ -82,6 +83,25 @@ export function FilterBar({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by the URL
   }, [appliedHref]);
   useEffect(() => () => clearTimeout(timer.current), []);
+
+  // While a dropdown floats over the page (desktop, with JavaScript; see
+  // data-dropdown-panel in globals.css), the content it can cover is inert,
+  // like the page under a native <select> popup: nothing there can be
+  // clicked, focused or reached by a screen reader, and a click there only
+  // closes the menu. Otherwise a partly covered chip or link would leave a
+  // sliver too small to hit (WCAG 2.5.8), and a click meant to close the
+  // menu would also follow that link. On mobile and without JavaScript the
+  // panel is in the page flow and covers nothing.
+  useEffect(() => {
+    if (!openMenu || !isDesktop) return;
+    const covered = [
+      ...document.querySelectorAll<HTMLElement>("[data-dropdown-underlay]"),
+    ];
+    for (const element of covered) element.inert = true;
+    return () => {
+      for (const element of covered) element.inert = false;
+    };
+  }, [openMenu, isDesktop]);
 
   const regionOf = useMemo(
     () => new Map(options.cinemas.map((c) => [c.slug, c.region])),
@@ -563,60 +583,18 @@ function SelectionChips({
   cinemaName: ReadonlyMap<string, string>;
   regionOf: ReadonlyMap<string, RegionId | null>;
 }) {
-  const chips = [
-    ...filters.areas.map((area) => {
-      const areas = filters.areas.filter((a) => a !== area);
-      return {
-        key: `area:${area}`,
-        label: regionLabel(area),
-        href: listingFiltersHref(
-          {
-            ...filters,
-            areas,
-            cinemas: cinemasWithinAreas(filters.cinemas, areas, regionOf),
-            page: undefined,
-          },
-          today,
-        ),
-      };
-    }),
-    ...filters.cinemas.map((cinema) => ({
-      key: `cinema:${cinema}`,
-      label: cinemaName.get(cinema) ?? cinema,
-      href: listingFiltersHref(
-        {
-          ...filters,
-          cinemas: filters.cinemas.filter((c) => c !== cinema),
-          page: undefined,
-        },
-        today,
-      ),
-    })),
-  ];
+  const chips = filterChips(filters, {
+    path: "/",
+    today,
+    kinds: ["areas", "cinemas"],
+    cinemaName,
+    regionOf,
+  });
   if (chips.length === 0 && !hasActiveListingFilters(filters)) return null;
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      {chips.length > 0 && (
-        <ul
-          aria-label="Selected areas and cinemas"
-          className="flex flex-wrap gap-2"
-        >
-          {chips.map((chip) => (
-            <li key={chip.key}>
-              <Link
-                href={chip.href}
-                scroll={false}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-gold/40 pr-2.5 pl-3 text-xs text-foreground transition-colors hover:border-gold hover:text-gold"
-              >
-                <span className="sr-only">Remove </span>
-                {chip.label}
-                <CloseIcon />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+    <div data-dropdown-underlay className="flex flex-wrap items-center gap-2">
+      <FilterChipList chips={chips} label="Selected areas and cinemas" />
       <span className="ml-auto hidden md:inline">
         <ClearFilters filters={filters} today={today} />
       </span>
@@ -635,7 +613,7 @@ function ClearFilters({
   if (!hasActiveListingFilters(filters)) return null;
   return (
     <Link
-      href={listingFiltersHref(clearAllFilters(filters), today)}
+      href={clearFiltersHref(filters, today)}
       scroll={false}
       className="text-sm whitespace-nowrap text-muted underline decoration-line underline-offset-4 transition-colors hover:text-gold"
     >

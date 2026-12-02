@@ -30,8 +30,44 @@ Specs:
   parameters.
 - `keyboard-and-layout.spec.ts`: visible focus, navigation, no horizontal
   overflow at 320/375/768/1280 px.
+- `navigation.spec.ts`: selections survive navigation (Stage 5): date,
+  search, film and cinema links, chips, empty states, back/forward,
+  canonical and old URLs; desktop, mobile and without JavaScript.
 - `accessibility.spec.ts`: axe (WCAG 2.0–2.2 A/AA): no serious or critical
   violations. `KNOWN_A11Y_ISSUES` in `helpers.ts` is empty; any entry must
   name the issue and the stage that fixes it.
 
 Reports: `test-results/` and `playwright-report/` (git-ignored).
+
+## Reproducing CI locally (optional, needs Docker)
+
+Some failures only happen in CI, e.g. when Linux renders text at different
+widths than macOS. `e2e/ci-local.sh` runs the browser tests the way the CI
+`e2e` job does, in Docker:
+
+```bash
+bash e2e/ci-local.sh                                  # the whole suite
+bash e2e/ci-local.sh e2e/accessibility.spec.ts --repeat-each=5
+CI_LOCAL_PLATFORM=linux/amd64 bash e2e/ci-local.sh    # emulate CI's x64 runners (slow)
+```
+
+- **Same versions as CI,** read from the files CI uses: Node from
+  `.nvmrc`, pnpm from `packageManager`, Playwright's official Ubuntu 24.04
+  image for the exact `@playwright/test` version (its own Chromium, not
+  Google Chrome), and the PostgreSQL image of the `e2e` job in
+  `.github/workflows/ci.yml`. `CI=true`, so 1 retry and 2 workers.
+- **Isolated:** a throwaway PostgreSQL container with no published port and
+  a random password; the tests reach it as `localhost:5432` inside a shared
+  container network, so the development database (127.0.0.1:5433 on the
+  host) is out of reach, and the usual `<db>_e2e` guard applies.
+- **Read-only for the repository:** it tests a copy of the working tree
+  (tracked and untracked files that aren't git-ignored, so never `.env`
+  files) in a temporary directory, with its own Linux `node_modules`.
+- **Cleans up** both containers and the copy on exit, including when tests
+  fail or on Ctrl-C. The HTML report is kept in
+  `playwright-report/ci-local/` (`pnpm exec playwright show-report
+playwright-report/ci-local`).
+- **First run** downloads the Playwright image (about 2 GB) and Node; later
+  runs reuse the image.
+- **Only for reproducing CI:** normal development and `pnpm test:e2e` never
+  need Docker.
