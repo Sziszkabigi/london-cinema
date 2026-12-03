@@ -21,7 +21,13 @@ Browser tests with Playwright and axe: `pnpm test:e2e`.
 - **Browser:** locally your installed Google Chrome (no download); in CI,
   Playwright's Chromium.
 - **Dates:** tests use tomorrow (London time), which always has seed
-  screenings.
+  screenings. **Rely only on daily seed screenings** (entries without
+  `weekdays` in `src/db/seed/data.ts`) or on `fixtures.ts`: "tomorrow" is a
+  different weekday on every run, so a weekday-only screening makes a test
+  pass on some days and fail on others (CI #11 ran on a Thursday, so
+  "tomorrow" was a Friday, and The Godfather at BFI Southbank is only on
+  Tuesdays and Thursdays). `src/db/seed/e2e-assumptions.test.ts` checks, on
+  any day, that the seed screenings the tests rely on are daily.
 
 Specs:
 

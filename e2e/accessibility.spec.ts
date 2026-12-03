@@ -26,7 +26,8 @@ const PAGES = [
   ["What's on, last day of the window", `/?date=${londonDayFromToday(6)}`],
   [
     "What's on, empty with filters",
-    `/?date=${tomorrow}&q=godfather&cinema=bfi-southbank&time=morning`,
+    // Daily: Paddington 2 at Vue Islington only at 11:00 and 14:30.
+    `/?date=${tomorrow}&q=paddington&cinema=vue-islington&time=evening`,
   ],
 ] as const;
 

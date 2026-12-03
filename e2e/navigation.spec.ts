@@ -4,9 +4,13 @@ import { todayInLondon, tomorrowInLondon } from "./helpers";
 
 /**
  * Stage 5: selections survive navigation (docs/plans/ui-performance.md).
- * Seed data tomorrow: Dune at Vue Islington (17:00, 18:00, 20:15), Everyman
- * King's Cross (16:30, 20:00) and others; Paddington 2 at Vue Islington
- * (11:00, 14:30); The Godfather at BFI Southbank (17:30).
+ *
+ * Only **daily** seed screenings are relied on (src/db/seed/data.ts), never
+ * weekday-only ones: "tomorrow" is a different weekday on every run (see
+ * e2e/README.md). Daily: Dune at Vue Islington (17:00, 20:15), Everyman
+ * King's Cross (16:30, 20:00) and Cineworld Leicester Square (13:00, 17:15,
+ * 20:45); The Matrix at Cineworld (18:30); Paddington 2 at Vue Islington
+ * (11:00, 14:30).
  */
 const tomorrow = tomorrowInLondon();
 const dayAfter = (() => {
@@ -213,12 +217,20 @@ test.describe("with JavaScript (desktop)", () => {
     await expect(page).toHaveURL(
       `/cinemas/cineworld-leicester-square?date=${tomorrow}`,
     );
-    expect((await showtimes(page)).sort()).toEqual([
-      "13:00",
-      "17:15",
-      "18:30",
-      "20:45",
-    ]);
+    // Every time of day and format again. Checked per film, for the daily
+    // screenings only (Paddington 2 is added at weekends).
+    const card = (title: string) =>
+      page.locator("main ol > li").filter({
+        has: page.getByRole("heading", { level: 3, name: title }),
+      });
+    const times = (title: string) =>
+      card(title)
+        .locator("a[href^='https://example.com/book']")
+        .evaluateAll((as) =>
+          as.map((a) => a.textContent?.match(/\d{2}:\d{2}/)?.[0] ?? ""),
+        );
+    expect(await times("Dune: Part Two")).toEqual(["13:00", "17:15", "20:45"]);
+    expect(await times("The Matrix")).toEqual(["18:30"]);
   });
 
   test("film page: chips remove one filter each; Show all keeps the date", async ({
@@ -299,9 +311,10 @@ test.describe("empty states keep the selections", () => {
   });
 
   test("ways out remove one filter and keep the rest", async ({ page }) => {
-    // BFI Southbank tomorrow: The Godfather at 17:30, nothing in the morning.
+    // Daily at Vue Islington: Paddington 2 at 11:00 and 14:30, nothing in
+    // the evening.
     await page.goto(
-      `/?date=${tomorrow}&q=godfather&cinema=bfi-southbank&time=morning`,
+      `/?date=${tomorrow}&q=paddington&cinema=vue-islington&time=evening`,
     );
     await expect(
       page.getByText("No screenings match your filters"),
@@ -311,10 +324,10 @@ test.describe("empty states keep the selections", () => {
     ).toBeVisible();
     await page.getByRole("link", { name: "Any time of day" }).click();
     await expect(page).toHaveURL(
-      `/?date=${tomorrow}&q=godfather&cinema=bfi-southbank`,
+      `/?date=${tomorrow}&q=paddington&cinema=vue-islington`,
     );
     await expect(
-      page.getByRole("heading", { level: 3, name: "The Godfather" }),
+      page.getByRole("heading", { level: 3, name: "Paddington 2" }),
     ).toBeVisible();
   });
 });
