@@ -24,7 +24,10 @@
 #   aren't git-ignored, so never .env files) in a temporary directory; the
 #   repository is only read. Dependencies are installed inside the copy.
 # - Containers and the copy are removed on exit, including on failure or
-#   Ctrl-C. The report is copied to playwright-report/ci-local/ first.
+#   Ctrl-C. The report (with failure traces) is copied first to its own
+#   directory, playwright-report/ci-local/<UTC time>-<run id>/, so later runs
+#   never overwrite it; the latest 10 runs are kept, failed or not
+#   (playwright-report/ is git-ignored).
 #
 # Versions, all read from the files CI uses, so they can't drift:
 # - Node: .nvmrc (CI: setup-node with node-version-file)
@@ -57,6 +60,7 @@ platform=(${CI_LOCAL_PLATFORM:+--platform "$CI_LOCAL_PLATFORM"})
 # Unique names, so parallel runs and other projects' containers are never
 # touched; cleanup removes only these.
 id="lc-ci-local-$$-$RANDOM"
+started=$(date -u +%Y%m%dT%H%M%SZ)
 db="$id-db"
 tests="$id-tests"
 work=$(mktemp -d "${TMPDIR:-/tmp}/lc-ci-local.XXXXXX")
@@ -67,10 +71,22 @@ cleanup() {
   trap - EXIT INT TERM
   docker rm -f "$tests" "$db" >/dev/null 2>&1 || true
   if [[ -d $work/app/playwright-report ]]; then
-    rm -rf playwright-report/ci-local
-    mkdir -p playwright-report
-    cp -R "$work/app/playwright-report" playwright-report/ci-local
-    echo "ci-local: report in playwright-report/ci-local (pnpm exec playwright show-report playwright-report/ci-local)"
+    local reports=playwright-report/ci-local
+    local report="$reports/$started-$id"
+    mkdir -p "$reports"
+    # Reports from before per-run directories (a single report at the top).
+    rm -rf "$reports/index.html" "$reports/data" "$reports/trace"
+    cp -R "$work/app/playwright-report" "$report"
+    # Keep the latest 10 runs (names sort by time); remove only run
+    # directories this script created.
+    local runs=()
+    while IFS= read -r dir; do runs+=("$dir"); done < <(
+      find "$reports" -mindepth 1 -maxdepth 1 -type d -name '20*Z-lc-ci-local-*' | sort
+    )
+    local excess=$((${#runs[@]} - 10))
+    local i
+    for ((i = 0; i < excess; i++)); do rm -rf "${runs[$i]}"; done
+    echo "ci-local: report in $report (pnpm exec playwright show-report $report)"
   fi
   rm -rf "$work"
   exit "$status"

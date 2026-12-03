@@ -83,9 +83,13 @@ CI_LOCAL_PLATFORM=linux/amd64 bash e2e/ci-local.sh    # emulate CI's x64 runners
   (tracked and untracked files that aren't git-ignored, so never `.env`
   files) in a temporary directory, with its own Linux `node_modules`.
 - **Cleans up** both containers and the copy on exit, including when tests
-  fail or on Ctrl-C. The HTML report is kept in
-  `playwright-report/ci-local/` (`pnpm exec playwright show-report
-playwright-report/ci-local`).
+  fail or on Ctrl-C.
+- **Keeps each run's report:** the HTML report, with traces of failures,
+  goes to its own directory, `playwright-report/ci-local/<UTC time>-<run
+id>/`, so a later run never overwrites an earlier failure. The latest 10
+  runs are kept, failed or not; older run directories are removed
+  (`playwright-report/` is git-ignored). Open one with `pnpm exec
+playwright show-report playwright-report/ci-local/<run>`.
 - **First run** downloads the Playwright image (about 2 GB) and Node; later
   runs reuse the image.
 - **Only for reproducing CI:** normal development and `pnpm test:e2e` never
