@@ -32,6 +32,11 @@ Reusable React UI components (screening lists, film cards, filters, ...).
       search box that only narrows the list. At most 20 cinemas.
     - Desktop applies changes after 400 ms. On mobile the filters sit
       behind a "Filters (n)" toggle and apply with "Show results".
+    - Changes made before hydration (a slow device, or a busy CI machine)
+      are read from the form once React is ready and applied as usual;
+      the browser test holds back the JavaScript to check this. Desktop
+      or mobile is decided at the moment of each change (`matchMedia`), not
+      from state that's briefly wrong just after hydration.
     - Applied areas and cinemas are removable chips (plain links).
   - `MultiSelectMenu` (client): a `<details>` dropdown styled like the
     selects. Escape closes it and returns focus; a click or Tab outside

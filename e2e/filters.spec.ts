@@ -187,6 +187,36 @@ test.describe("filters on desktop (with JavaScript)", () => {
     );
   });
 
+  test("changes made before the page is ready are applied once it is", async ({
+    page,
+  }) => {
+    // Hold back the page's JavaScript, so the controls are changed before
+    // React hydrates them (as on a slow phone; CI hit this under load).
+    let release = () => {};
+    const ready = new Promise<void>((resolve) => (release = resolve));
+    // Scripts only: the stylesheet must load, or nothing is rendered.
+    await page.route(/\/_next\/static\/.*\.js(\?|$)/, async (route) => {
+      await ready;
+      await route.continue();
+    });
+    // Deferred scripts hold back DOMContentLoaded too: wait for the
+    // server-rendered controls instead.
+    await page.goto(`/?date=${tomorrow}`, { waitUntil: "commit" });
+    const time = page.getByLabel("Time", { exact: true });
+    await expect(time).toBeVisible();
+    await time.selectOption("evening");
+    await menu(page, "Area").click(); // <details> opens without JavaScript
+    await page.getByRole("checkbox", { name: "Central" }).check();
+    expect(page.url()).toMatch(new RegExp(`/\\?date=${tomorrow}$`)); // not yet
+    release();
+    await expect(page).toHaveURL(
+      `/?date=${tomorrow}&area=central&time=evening`,
+    );
+    await expect(page.getByLabel("Time", { exact: true })).toHaveValue(
+      "evening",
+    );
+  });
+
   test("Clear filters keeps the date", async ({ page }) => {
     await page.goto(`/?date=${tomorrow}&area=central&time=evening`);
     await page.getByRole("link", { name: "Clear filters" }).click();

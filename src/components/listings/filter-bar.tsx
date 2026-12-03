@@ -133,10 +133,43 @@ export function FilterBar({
     [filters, today, appliedHref, router],
   );
 
+  // Changes made before hydration. On a slow device the page is usable
+  // before React is: a select or checkbox changed then shows the new value,
+  // but React never saw the change. Once hydrated, read the form and apply
+  // any difference, as if it had just been made (desktop: at once; mobile:
+  // with "Show results"). The four filters are only in these controls (the
+  // hidden inputs carry the other selections).
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    const form = formRef.current;
+    if (!form) return;
+    const data = new FormData(form);
+    const time = String(data.get("time") ?? "");
+    const format = String(data.get("format") ?? "");
+    const fromForm: Selection = {
+      areas: normaliseAreas(data.getAll("area").map(String)),
+      cinemas: normaliseCinemas(data.getAll("cinema").map(String)),
+      time: isTimeOfDay(time) ? time : undefined,
+      format: format || undefined,
+    };
+    const href = listingFiltersHref(
+      { ...filters, ...fromForm, page: undefined },
+      today,
+    );
+    if (href === appliedHref) return;
+    setSelection(fromForm);
+    if (isDesktopNow()) navigate(fromForm);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, after hydration
+  }, []);
+
   /** Updates the selection; on desktop it applies after a pause. */
   function change(next: Selection, delay = APPLY_DELAY_MS) {
     setSelection(next);
-    if (!isDesktop) return; // mobile: "Show results"
+    // Asked at the moment of the change, not from state: just after
+    // hydration the `isDesktop` state is still false for a moment, and a
+    // change then would wait for a "Show results" button desktop doesn't
+    // have.
+    if (!isDesktopNow()) return; // mobile: "Show results"
     clearTimeout(timer.current);
     timer.current = setTimeout(() => navigate(next), delay);
   }
@@ -164,6 +197,7 @@ export function FilterBar({
 
   return (
     <form
+      ref={formRef}
       method="get"
       action="/"
       aria-label="Filter screenings"
@@ -345,11 +379,19 @@ function pick(filters: ListingFilters): Selection {
   };
 }
 
+/** From md (48rem) up: the layout where changes apply automatically. */
+const DESKTOP_QUERY = "(min-width: 48rem)";
+
+/** Whether the desktop layout applies right now (in event handlers). */
+function isDesktopNow(): boolean {
+  return window.matchMedia(DESKTOP_QUERY).matches;
+}
+
 /** True from md (48rem) up, where changes apply automatically. */
 function useIsDesktop(): boolean {
   const [isDesktop, setIsDesktop] = useState(false);
   useEffect(() => {
-    const query = window.matchMedia("(min-width: 48rem)");
+    const query = window.matchMedia(DESKTOP_QUERY);
     const update = () => setIsDesktop(query.matches);
     update();
     query.addEventListener("change", update);
