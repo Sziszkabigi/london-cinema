@@ -13,6 +13,13 @@
  * other, but outside the seven-day browsing window, so pages must never
  * offer it: not as a date, a listing or a "Next screenings" link (Stage 6).
  *
+ * **Paging fixture:** 18 more test films on the same day, one evening
+ * screening each at the second test cinema: 16 "Paging Test Film NN" and
+ * two films with the same title, "Twin Test Film" (created in slug order,
+ * so the stable id tie-break puts `e2e-twin-a` first). With the seed's films
+ * and the limit film, that day has more than 20 films: What's on has a
+ * second page (Stage 7).
+ *
  * Rows are marked like seed data (`origin` and `source` = "seed"), which
  * the e2e database's guard requires and which exempts them from the
  * freshness rule. Slugs start with `e2e-` so they're easy to recognise.
@@ -30,6 +37,18 @@ export const LIMIT_FIXTURE = {
     const n = String(i + 1).padStart(2, "0");
     return { slug: `e2e-limit-${n}`, name: `Test Cinema ${n}` };
   }),
+} as const;
+
+/** Extra films on the limit fixture's day, for pagination (Stage 7). */
+export const PAGING_FIXTURE = {
+  films: [
+    ...Array.from({ length: 16 }, (_, i) => {
+      const n = String(i + 1).padStart(2, "0");
+      return { slug: `e2e-paging-${n}`, title: `Paging Test Film ${n}` };
+    }),
+    { slug: "e2e-twin-a", title: "Twin Test Film" },
+    { slug: "e2e-twin-b", title: "Twin Test Film" },
+  ],
 } as const;
 
 /** One screening far ahead, outside the browsing window. */
@@ -72,6 +91,25 @@ export async function addLimitFixture(sql: Sql, today: string) {
                 'seed', ${sourceRef},
                 ${`https://example.com/book?screening=${encodeURIComponent(sourceRef)}`})`;
     }
+    // The paging films: one evening screening each at the second cinema.
+    const secondVenueId = (
+      await tx<{ id: number }[]>`
+        select id from venues where slug = ${LIMIT_FIXTURE.cinemas[1].slug}`
+    )[0].id;
+    for (const [i, paging] of PAGING_FIXTURE.films.entries()) {
+      const [{ id: pagingFilmId }] = await tx<{ id: number }[]>`
+        insert into films (slug, title, identity_key, kind, origin)
+        values (${paging.slug}, ${paging.title}, ${`title:${paging.slug}`}, 'film', 'seed')
+        returning id`;
+      const time = `20:${String(i).padStart(2, "0")}`;
+      const ref = `${LIMIT_FIXTURE.cinemas[1].slug}/${paging.slug}/${date}T${time}`;
+      await tx`
+        insert into screenings (venue_id, film_id, starts_at, source, source_ref, booking_url)
+        values (${secondVenueId}, ${pagingFilmId},
+                ${londonLocalToUtc(date, time).toISOString()}::timestamptz,
+                'seed', ${ref},
+                ${`https://example.com/book?screening=${encodeURIComponent(ref)}`})`;
+    }
     // The far screening (date-range fixture), at the first test cinema.
     const far = farFixtureDate(today);
     const farRef = `${LIMIT_FIXTURE.cinemas[0].slug}/${film.slug}/${far}T${FAR_FIXTURE.time}`;
@@ -83,6 +121,6 @@ export async function addLimitFixture(sql: Sql, today: string) {
               ${`https://example.com/book?screening=${encodeURIComponent(farRef)}`})`;
   });
   console.log(
-    `✓ e2e fixture: ${LIMIT_FIXTURE.cinemas.length} test cinemas (${LIMIT_FIXTURE.area}) on ${date}, one screening on ${farFixtureDate(today)}`,
+    `✓ e2e fixture: ${LIMIT_FIXTURE.cinemas.length} test cinemas (${LIMIT_FIXTURE.area}) on ${date}, ${PAGING_FIXTURE.films.length} paging films, one screening on ${farFixtureDate(today)}`,
   );
 }

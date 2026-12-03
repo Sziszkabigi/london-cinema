@@ -9,6 +9,7 @@ import {
   filmHref,
   filmPageFilters,
   filterChips,
+  hiddenCinemasHref,
   pageHref,
   requestedHref,
   whatsOnHref,
@@ -289,5 +290,22 @@ describe("canonicalRedirect", () => {
       "/?area=north&area=central&q=a+b",
     );
     expect(requestedHref("/cinemas/x", {})).toBe("/cinemas/x");
+  });
+});
+
+describe("hiddenCinemasHref (Show all cinemas)", () => {
+  it("the film plus the page's date and filters, without the page", () => {
+    expect(hiddenCinemasHref("dune-part-two-2024", full, today)).toBe(
+      `/api/whats-on/cinemas?film=dune-part-two-2024&date=${tomorrow}&${fullQuery}`,
+    );
+    const plain: ListingFilters = { date: today, areas: [], cinemas: [] };
+    expect(hiddenCinemasHref("dune", plain, today)).toBe(
+      "/api/whats-on/cinemas?film=dune",
+    );
+  });
+
+  it("parses back to the same filters", () => {
+    const href = hiddenCinemasHref("dune", full, today);
+    expect(parse(href)).toEqual({ ...full, page: undefined });
   });
 });

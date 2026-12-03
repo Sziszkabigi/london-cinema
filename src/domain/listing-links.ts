@@ -138,6 +138,21 @@ export function cinemaPageHref(
   );
 }
 
+/**
+ * The read-only route that returns a What's on card's hidden cinemas
+ * ("Show all cinemas"): the film, plus the page's date and filters exactly
+ * as in its canonical URL (no page: the cinemas don't depend on it).
+ */
+export function hiddenCinemasHref(
+  filmSlug: string,
+  filters: ListingFilters,
+  today: string,
+): string {
+  const query = listingFiltersHref(firstPage(filters), today).split("?")[1];
+  const film = new URLSearchParams({ film: filmSlug }).toString();
+  return `/api/whats-on/cinemas?${film}${query ? `&${query}` : ""}`;
+}
+
 // ---------------------------------------------------------------------------
 // Chips: active selections, each a link that removes it
 // ---------------------------------------------------------------------------

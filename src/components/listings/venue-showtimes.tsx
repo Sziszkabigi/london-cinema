@@ -28,16 +28,13 @@ export function VenueShowtimes({
   const place = venuePlaceLabel(venue);
 
   return (
-    <div className="grid gap-3 py-4 md:grid-cols-[13rem_1fr] md:gap-6">
+    <div className="venue-row">
       <div>
-        <Link
-          href={cinemaHref}
-          className="font-medium transition-colors hover:text-gold"
-        >
+        <Link href={cinemaHref} className="venue-name">
           {venue.name}
         </Link>
-        {place && <p className="text-xs text-muted">{place}</p>}
-        {note && <p className="mt-1 text-xs text-foreground/80">{note}</p>}
+        {place && <p className="venue-place">{place}</p>}
+        {note && <p className="venue-note">{note}</p>}
       </div>
       {/* The shared note is already shown under the cinema name. */}
       <ShowtimeList

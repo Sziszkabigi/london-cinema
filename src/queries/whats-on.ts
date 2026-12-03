@@ -2,7 +2,17 @@
 // so database code can never end up in the browser bundle.
 import "server-only";
 
-import { and, asc, count, eq, gte, lt, type SQL, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  eq,
+  gte,
+  inArray,
+  lt,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import { cache } from "react";
 import { formatLabel } from "@/domain/formats";
 import type {
@@ -10,7 +20,12 @@ import type {
   ListingFilterOptions,
   ListingFilters,
 } from "@/domain/listing-filters";
-import { type FilmListing, groupFilmListings } from "@/domain/listings";
+import {
+  type FilmListing,
+  groupFilmListings,
+  type Showtime,
+  type VenueSummary,
+} from "@/domain/listings";
 import {
   isRegionId,
   REGION_IDS,
@@ -19,6 +34,16 @@ import {
 } from "@/domain/regions";
 import { addDays, londonDateOf, londonLocalToUtc } from "@/domain/london-time";
 import { screeningWindow } from "@/domain/time-of-day";
+import {
+  orderVenueShowtimes,
+  pageCount,
+  pageOf,
+  rankFilms,
+  rankVenues,
+  shownCinemaCount,
+  type VenueCount,
+  type WhatsOnPage,
+} from "@/domain/whats-on-page";
 import { getDb } from "@/db/client";
 import { films, screenings, venues } from "@/db/schema";
 import {
@@ -244,4 +269,200 @@ export async function getNextScreeningDate(
     .orderBy(asc(screenings.startsAt))
     .limit(1);
   return row ? londonDateOf(row.startsAt) : null;
+}
+
+// ---------------------------------------------------------------------------
+// What's on, paginated (Stage 7)
+// ---------------------------------------------------------------------------
+
+/** The conditions of a What's on day: window, freshness and filters. */
+function dayConditions(filters: ListingFilters, now: Date): SQL | null {
+  const window = screeningWindow({
+    date: filters.date,
+    timeOfDay: filters.time,
+    now,
+  });
+  if (!window) return null;
+  return and(
+    gte(screenings.startsAt, window.from),
+    lt(screenings.startsAt, window.to),
+    freshScreenings(now),
+    ...selectionConditions(filters),
+  ) as SQL;
+}
+
+/** Matching screenings per cinema, for the given films (one GROUP BY). */
+async function venueCounts(
+  where: SQL,
+  filmIds: number[],
+): Promise<(VenueCount & { slug: string })[]> {
+  if (filmIds.length === 0) return [];
+  return getDb()
+    .select({
+      filmId: screenings.filmId,
+      venueId: venues.id,
+      slug: venues.slug,
+      name: venues.name,
+      screenings: count(screenings.id),
+    })
+    .from(screenings)
+    .innerJoin(films, eq(films.id, screenings.filmId))
+    .innerJoin(venues, eq(venues.id, screenings.venueId))
+    .where(and(where, inArray(screenings.filmId, filmIds)))
+    .groupBy(screenings.filmId, venues.id);
+}
+
+/** The showtimes of the given (film, cinema) pairs, with their ids. */
+async function pairRows(where: SQL, pairs: [number, number][]) {
+  if (pairs.length === 0) return [];
+  const pairList = sql.join(
+    pairs.map(([filmId, venueId]) => sql`(${filmId}, ${venueId})`),
+    sql`, `,
+  );
+  return getDb()
+    .select({
+      filmId: films.id,
+      film: filmSummaryColumns,
+      venue: venueSummaryColumns,
+      showtime: showtimeColumns,
+    })
+    .from(screenings)
+    .innerJoin(films, eq(films.id, screenings.filmId))
+    .innerJoin(venues, eq(venues.id, screenings.venueId))
+    .where(
+      and(
+        where,
+        sql`(${screenings.filmId}, ${screenings.venueId}) in (${pairList})`,
+      ),
+    );
+}
+
+/**
+ * One page of What's on (src/domain/whats-on-page.ts): the films on
+ * `filters.page`, each with the cinemas its card shows (at most 6, or every
+ * selected cinema), plus counts for the whole result set.
+ *
+ * Three small queries, all with the same conditions as the listings:
+ * 1. matching screenings per film (one row per film: totals and order);
+ * 2. matching screenings per cinema, for the page's films only;
+ * 3. the showtimes of the cinemas shown, and nothing else.
+ *
+ * Ranking happens in TypeScript on the per-film counts, with the app's
+ * en-GB collator (PostgreSQL can't ignore accents without the `unaccent`
+ * extension, which would be a schema change). A page past the last one
+ * returns no films; the page redirects to the canonical URL.
+ */
+export async function getWhatsOnPage(
+  filters: ListingFilters,
+  now: Date,
+): Promise<WhatsOnPage> {
+  const page = filters.page ?? 1;
+  const where = dayConditions(filters, now);
+  if (!where) {
+    return {
+      films: [],
+      totals: { films: 0, showtimes: 0 },
+      page,
+      pageCount: 1,
+    };
+  }
+
+  const filmCounts = await getDb()
+    .select({
+      filmId: films.id,
+      title: films.title,
+      screenings: count(screenings.id),
+    })
+    .from(screenings)
+    .innerJoin(films, eq(films.id, screenings.filmId))
+    .innerJoin(venues, eq(venues.id, screenings.venueId))
+    .where(where)
+    .groupBy(films.id);
+  const ranked = rankFilms(filmCounts);
+  const totals = {
+    films: ranked.length,
+    showtimes: ranked.reduce((n, f) => n + f.screenings, 0),
+  };
+  const onPage = pageOf(ranked, page);
+
+  const venuesByFilm = Map.groupBy(
+    await venueCounts(
+      where,
+      onPage.map((f) => f.filmId),
+    ),
+    (v) => v.filmId,
+  );
+  const selection = filters.cinemas.length > 0;
+  const shown = new Map(
+    onPage.map((f) => {
+      const ranking = rankVenues(venuesByFilm.get(f.filmId) ?? []);
+      return [
+        f.filmId,
+        ranking.slice(0, shownCinemaCount(ranking.length, selection)),
+      ];
+    }),
+  );
+  const rows = Map.groupBy(
+    await pairRows(
+      where,
+      [...shown].flatMap(([filmId, vs]) =>
+        vs.map((v) => [filmId, v.venueId] as [number, number]),
+      ),
+    ),
+    (r) => r.filmId,
+  );
+
+  return {
+    films: onPage.flatMap((f) => {
+      const filmRows = rows.get(f.filmId) ?? [];
+      if (filmRows.length === 0) return [];
+      const matchingCinemas = venuesByFilm.get(f.filmId)?.length ?? 0;
+      const shownVenues = shown.get(f.filmId) ?? [];
+      return [
+        {
+          film: filmRows[0].film,
+          venues: orderVenueShowtimes(
+            shownVenues.map((v) => v.slug),
+            filmRows,
+          ),
+          showtimeCount: f.screenings,
+          hiddenCinemas: matchingCinemas - shownVenues.length,
+        },
+      ];
+    }),
+    totals,
+    page,
+    pageCount: pageCount(totals.films),
+  };
+}
+
+/**
+ * The cinemas a What's on card doesn't show at first ("Show all cinemas"):
+ * every matching cinema after the first 6, in the same order, for the same
+ * date and filters. None when cinemas are selected (they're all shown).
+ */
+export async function getHiddenCinemas(
+  filters: ListingFilters,
+  filmSlug: string,
+  now: Date,
+): Promise<{ venue: VenueSummary; showtimes: Showtime[] }[]> {
+  if (filters.cinemas.length > 0) return [];
+  const where = dayConditions(filters, now);
+  if (!where) return [];
+  const [film] = await getDb()
+    .select({ id: films.id })
+    .from(films)
+    .where(eq(films.slug, filmSlug))
+    .limit(1);
+  if (!film) return [];
+  const ranking = rankVenues(await venueCounts(where, [film.id]));
+  const hidden = ranking.slice(shownCinemaCount(ranking.length, false));
+  const rows = await pairRows(
+    where,
+    hidden.map((v) => [film.id, v.venueId] as [number, number]),
+  );
+  return orderVenueShowtimes(
+    hidden.map((v) => v.slug),
+    rows,
+  );
 }

@@ -10,14 +10,12 @@ import { badgeExpansion, type Badge as BadgeData } from "@/domain/display";
  * Formats use a subtle gold outline, accessibility badges a neutral one.
  */
 export function Badge({ badge }: { badge: BadgeData }) {
-  const tone =
-    badge.kind === "format"
-      ? "border-gold/40 text-gold"
-      : "border-line text-muted";
+  // `.badge` and its tones are component styles in globals.css (repeated
+  // hundreds of times per page).
   return (
     <span
       title={badge.label}
-      className={`inline-flex items-center rounded border px-1.5 py-px text-[10px] leading-4 font-semibold tracking-wider uppercase ${tone}`}
+      className={`badge ${badge.kind === "format" ? "badge-format" : "badge-plain"}`}
     >
       {badge.short}
       {badgeExpansion(badge) && (

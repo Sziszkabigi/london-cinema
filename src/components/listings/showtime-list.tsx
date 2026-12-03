@@ -21,27 +21,32 @@ export function ShowtimeList({
   showSharedNote?: boolean;
 }) {
   const note = sharedNote(showtimes);
+  const list = (
+    <ul
+      className="showtimes"
+      aria-label={`Showtimes for ${filmTitle} at ${venueName}`}
+    >
+      {showtimes.map((showtime) => (
+        <li key={showtime.id} className="showtime-item">
+          <ShowtimeButton
+            showtime={showtime}
+            filmTitle={filmTitle}
+            venueName={venueName}
+            showNotes={note === null}
+          />
+        </li>
+      ))}
+    </ul>
+  );
 
-  return (
+  // A wrapper only when the note is shown here (not on What's on, where the
+  // cinema row shows it).
+  return showSharedNote && note ? (
     <div className="space-y-2">
-      {showSharedNote && note && (
-        <p className="text-xs text-foreground/80">{note}</p>
-      )}
-      <ul
-        className="flex flex-wrap items-start gap-2"
-        aria-label={`Showtimes for ${filmTitle} at ${venueName}`}
-      >
-        {showtimes.map((showtime) => (
-          <li key={showtime.id}>
-            <ShowtimeButton
-              showtime={showtime}
-              filmTitle={filmTitle}
-              venueName={venueName}
-              showNotes={note === null}
-            />
-          </li>
-        ))}
-      </ul>
+      <p className="text-xs text-foreground/80">{note}</p>
+      {list}
     </div>
+  ) : (
+    list
   );
 }

@@ -35,6 +35,17 @@ writing SQL.
     date with a visible screening matching the filters (time of day on any
     day) before `until` (the end of the seven-day window), for empty days
     on What's on and cinema pages. One indexed query.
+- `whats-on.ts` (What's on pages, Stage 7):
+  - `getWhatsOnPage(filters, now)`: one page of 20 films with the cinemas
+    each card shows (at most 6, or every selected cinema), how many are
+    hidden, and totals for the whole result set. Three small queries:
+    screenings per film (totals and order), per cinema for the page's
+    films, then the showtimes of the cinemas shown only. Ranking uses the
+    en-GB collator in TypeScript (PostgreSQL can't ignore accents without
+    the `unaccent` extension).
+  - `getHiddenCinemas(filters, filmSlug, now)`: the rest of a card's
+    cinemas, in the same order, for `GET /api/whats-on/cinemas` (read-only,
+    `src/app/api/whats-on/cinemas/route.ts`).
 - `conditions.ts`: the listing filters as SQL conditions
   (`selectionConditions`, `timeOfDayCondition`), shared by What's on, film
   pages and the next-date query, so they never disagree.

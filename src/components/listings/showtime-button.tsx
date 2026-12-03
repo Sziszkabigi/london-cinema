@@ -40,46 +40,39 @@ export function ShowtimeButton({
   const context = `${time}, ${filmTitle} at ${venueName}${details.length ? `, ${details.join(", ")}` : ""}`;
   const isBookable = !showtime.soldOut && Boolean(showtime.bookingUrl);
 
-  const base =
-    "flex h-14 min-w-20 flex-col items-center justify-center gap-1 rounded-md border px-3 text-center";
-
-  const body = (
-    <>
-      <span
-        className={`text-sm leading-none font-semibold tabular-nums ${
-          isBookable ? "" : "line-through decoration-muted/70"
-        }`}
-      >
-        {time}
+  // The reserved second line: badges, or the reason it can't be booked.
+  // A bookable time without badges gets an empty line from CSS instead
+  // (`.showtime-bookable::after` in globals.css): one element fewer.
+  const badgeLine = isBookable ? (
+    badges.length > 0 && (
+      <span className="showtime-badges">
+        {badges.map((badge, i) => (
+          <Fragment key={badge.key}>
+            {i > 0 && " "}
+            <Badge badge={badge} />
+          </Fragment>
+        ))}
       </span>
-      {/* Spaces between the parts keep the accessible name readable ("13:00
-          IMAX 3D"); in this flex layout they don't render. */}{" "}
-      {/* The reserved second line: badges, or the reason it can't be booked. */}
-      <span className="flex h-4 items-center gap-1 whitespace-nowrap">
-        {isBookable ? (
-          badges.map((badge, i) => (
-            <Fragment key={badge.key}>
-              {i > 0 && " "}
-              <Badge badge={badge} />
-            </Fragment>
-          ))
-        ) : (
-          <span className="text-[10px] font-medium tracking-wider uppercase">
-            {showtime.soldOut ? "Sold out" : "No booking link"}
-          </span>
-        )}
+    )
+  ) : (
+    <span className="showtime-badges">
+      <span className="text-[10px] font-medium tracking-wider uppercase">
+        {showtime.soldOut ? "Sold out" : "No booking link"}
       </span>
-    </>
+    </span>
   );
 
   const button = isBookable ? (
+    // The time is the link's own text (styled by `.showtime`). Spaces
+    // between the parts keep the accessible name readable ("13:00 IMAX
+    // 3D"); in this flex layout they don't render.
     <a
       href={showtime.bookingUrl ?? undefined}
       target="_blank"
       rel="noopener noreferrer"
-      className={`${base} border-line bg-background text-foreground transition-colors hover:border-gold hover:text-gold`}
+      className="showtime showtime-bookable"
     >
-      {body}
+      {time} {badgeLine}
       <span className="sr-only">
         {`, book ${filmTitle} at ${venueName}${showtime.notes ? `, ${showtime.notes}` : ""} (opens in a new tab)`}
       </span>
@@ -87,9 +80,10 @@ export function ShowtimeButton({
   ) : (
     // Not a link, so the description is real (visually hidden) text rather
     // than aria-label: screen readers ignore aria-label on plain elements.
-    <span className={`${base} border-dashed border-line text-muted`}>
+    <span className="showtime showtime-unavailable">
       <span aria-hidden className="contents">
-        {body}
+        <span className="line-through decoration-muted/70">{time}</span>{" "}
+        {badgeLine}
       </span>
       <span className="sr-only">
         {`${context}, ${showtime.soldOut ? "sold out" : "booking not available"}`}
@@ -97,18 +91,17 @@ export function ShowtimeButton({
     </span>
   );
 
+  // The list item (`.showtime-item`, in ShowtimeList) stacks the button and
+  // its note; no wrapper element of its own.
   return (
-    <div className="flex flex-col items-center gap-1">
+    <>
       {button}
       {showNotes && showtime.notes && (
         // Already included in the button's label, so hidden from screen readers.
-        <span
-          aria-hidden
-          className="max-w-32 text-center text-[11px] leading-tight text-muted"
-        >
+        <span aria-hidden className="showtime-note">
           {showtime.notes}
         </span>
       )}
-    </div>
+    </>
   );
 }

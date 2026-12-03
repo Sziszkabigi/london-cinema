@@ -42,6 +42,75 @@
 }
 
 /*
+ * Component styles for markup repeated hundreds of times per page (Stage 10
+ * work done early in Stage 7): showtime buttons, their badges, and cinema
+ * rows. Each class is exactly the utilities the markup used to carry, so
+ * the pixels don't change; the page just stops repeating long class lists
+ * (in the HTML and again in React's data).
+ */
+@layer components {
+  /* showtime-list.tsx */
+  .showtimes {
+    @apply flex flex-wrap items-start gap-2;
+  }
+  .showtime-item {
+    @apply flex flex-col items-center gap-1;
+  }
+
+  /* showtime-button.tsx: the time is the button's own text */
+  .showtime {
+    @apply flex h-14 min-w-20 flex-col items-center justify-center gap-1 rounded-md border border-line px-3 text-center text-sm leading-none font-semibold tabular-nums;
+  }
+  .showtime-bookable {
+    @apply bg-background text-foreground transition-colors hover:border-gold hover:text-gold;
+  }
+  .showtime-unavailable {
+    @apply border-dashed text-muted;
+  }
+  /* The reserved second line: badges, or (here) an empty line of the same
+     height, so every button looks the same with or without badges. */
+  .showtime-bookable:not(:has(> .showtime-badges))::after {
+    content: "";
+    @apply h-4;
+  }
+  .showtime-badges {
+    @apply flex h-4 items-center gap-1 leading-normal whitespace-nowrap;
+    /* The time's typography (on `.showtime`) stops here: the badge line
+       keeps the page's line height and normal figures, as when the time
+       had its own element. */
+    font-variant-numeric: normal;
+  }
+  .showtime-note {
+    @apply max-w-32 text-center text-[11px] leading-tight text-muted;
+  }
+
+  /* ui/badge.tsx */
+  .badge {
+    @apply inline-flex items-center rounded border px-1.5 py-px text-[10px] leading-4 font-semibold tracking-wider uppercase;
+  }
+  .badge-format {
+    @apply border-gold/40 text-gold;
+  }
+  .badge-plain {
+    @apply border-line text-muted;
+  }
+
+  /* venue-showtimes.tsx: a cinema's row in a film card */
+  .venue-row {
+    @apply grid gap-3 py-4 md:grid-cols-[13rem_1fr] md:gap-6;
+  }
+  .venue-name {
+    @apply font-medium transition-colors hover:text-gold;
+  }
+  .venue-place {
+    @apply text-xs text-muted;
+  }
+  .venue-note {
+    @apply mt-1 text-xs text-foreground/80;
+  }
+}
+
+/*
  * Progressive enhancement. A one-line script in <head> (src/app/layout.tsx)
  * adds `js` to <html> before the page is painted, so these rules only apply
  * when JavaScript runs. Without JavaScript, everything stays visible and

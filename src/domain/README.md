@@ -26,6 +26,10 @@ helpers such as converting times to London time.
   since Stage 3. Also the filter UI helpers shared by server and browser
   (Stage 4): `cinemaChoices`, `cinemasWithinAreas`, `matchesCinemaSearch`
   and `selectionSummary`.
+- `whats-on-page.ts`: What's on, paginated (Stage 7): 20 films per page;
+  films ranked by matching screenings, then title (en-GB), then id;
+  cinemas by screenings, then name, then id; at most 6 cinemas per card
+  unless cinemas are selected; page numbers and "Showing 21–40 of 71".
 - `listing-links.ts`: every link that carries selections (Stage 5): What's
   on date, search and page links, film and cinema page links (only the
   selections each page uses), chips, empty-state actions and canonical

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { DateSelector } from "@/components/listings/date-selector";
 import { FilmListingCard } from "@/components/listings/film-listing-card";
 import { FilterBar } from "@/components/listings/filter-bar";
+import { Pagination } from "@/components/listings/pagination";
 import { SearchBar } from "@/components/listings/search-bar";
 import { WhatsOnEmptyState } from "@/components/listings/whats-on-empty-state";
 import { Container } from "@/components/ui/container";
@@ -21,14 +22,18 @@ import {
   cinemaPageHref,
   dateHref,
   filmHref,
+  hiddenCinemasHref,
+  pageHref,
 } from "@/domain/listing-links";
+import { trackingParams, withTrackingParams } from "@/domain/tracking-params";
+import type { WhatsOnPage } from "@/domain/whats-on-page";
 import { browsingWindow, type DateRange, rangeEnd } from "@/domain/date-range";
 import { londonDateOf } from "@/domain/london-time";
 import {
   getListingFilterOptions,
   getNextScreeningDate,
   getVenueRegions,
-  getWhatsOn,
+  getWhatsOnPage,
 } from "@/queries/whats-on";
 
 export async function generateMetadata({
@@ -83,14 +88,24 @@ export default async function WhatsOnPage({ searchParams }: PageProps<"/">) {
   );
   if (target) redirect(target);
 
-  const [options, listings] = await Promise.all([
+  const [options, results] = await Promise.all([
     getListingFilterOptions(filters, now),
-    getWhatsOn(filters, now),
+    getWhatsOnPage(filters, now),
   ]);
+  // A page past the last one (e.g. an old link after listings changed):
+  // the canonical URL without it, keeping UTM parameters.
+  if (filters.page && filters.page > results.pageCount) {
+    redirect(
+      withTrackingParams(
+        listingFiltersHref({ ...filters, page: undefined }, today),
+        trackingParams(raw),
+      ),
+    );
+  }
   // Only for an empty day: the next date with matching screenings, offered
   // as a link (never an automatic jump).
   const nextDate =
-    listings.length === 0
+    results.totals.films === 0
       ? await getNextScreeningDate(filters, now, rangeEnd(range))
       : null;
 
@@ -118,7 +133,7 @@ export default async function WhatsOnPage({ searchParams }: PageProps<"/">) {
         today={today}
         range={range}
         options={options}
-        listings={listings}
+        results={results}
         nextDate={nextDate}
       />
     </Container>
@@ -130,17 +145,18 @@ function Results({
   today,
   range,
   options,
-  listings,
+  results,
   nextDate,
 }: {
   filters: ListingFilters;
   today: string;
   range: DateRange;
   options: ListingFilterOptions;
-  listings: Awaited<ReturnType<typeof getWhatsOn>>;
+  results: WhatsOnPage;
   nextDate: string | null;
 }) {
-  const showtimeCount = listings.reduce((n, l) => n + l.showtimeCount, 0);
+  // Counts for the whole result set, whatever page or cinemas are shown.
+  const { films: filmCount, showtimes: showtimeCount } = results.totals;
   const day = describeDay(filters.date, today);
   const links = {
     film: (slug: string) => filmHref(slug, filters, today),
@@ -167,16 +183,16 @@ function Results({
             </span>
           )}
         </h2>
-        {listings.length > 0 && (
+        {filmCount > 0 && (
           // Announced politely to screen readers when the results change.
           <p className="text-sm text-muted" aria-live="polite">
-            {listings.length} {listings.length === 1 ? "film" : "films"} ·{" "}
-            {showtimeCount} {showtimeCount === 1 ? "showtime" : "showtimes"}
+            {filmCount} {filmCount === 1 ? "film" : "films"} · {showtimeCount}{" "}
+            {showtimeCount === 1 ? "showtime" : "showtimes"}
           </p>
         )}
       </div>
 
-      {listings.length === 0 ? (
+      {results.films.length === 0 ? (
         <WhatsOnEmptyState
           filters={filters}
           today={today}
@@ -185,13 +201,34 @@ function Results({
           idleCinemas={idleCinemas}
         />
       ) : (
-        <ol className="space-y-4">
-          {listings.map((listing) => (
-            <li key={listing.film.slug}>
-              <FilmListingCard listing={listing} links={links} />
-            </li>
-          ))}
-        </ol>
+        <>
+          <ol className="space-y-4">
+            {results.films.map((listing) => (
+              <li key={listing.film.slug}>
+                <FilmListingCard
+                  listing={listing}
+                  links={links}
+                  more={{
+                    hiddenCount: listing.hiddenCinemas,
+                    apiHref: hiddenCinemasHref(
+                      listing.film.slug,
+                      filters,
+                      today,
+                    ),
+                    filters,
+                    today,
+                  }}
+                />
+              </li>
+            ))}
+          </ol>
+          <Pagination
+            page={results.page}
+            pageCount={results.pageCount}
+            totalFilms={filmCount}
+            hrefForPage={(page) => pageHref(filters, page, today)}
+          />
+        </>
       )}
     </section>
   );

@@ -1,0 +1,100 @@
+{
+  "measuredAt": "2026-12-02T18:04:07.304Z",
+  "base": "http://localhost:3001",
+  "pages": [
+    {
+      "label": "whats-on today",
+      "path": "/",
+      "status": 200,
+      "ms": 49.91575,
+      "htmlBytes": 490583,
+      "gzipBytes": 35215,
+      "reactDataShare": 0.5899491013753024,
+      "elements": 2565
+    },
+    {
+      "label": "whats-on tomorrow",
+      "path": "/?date=2026-12-03",
+      "status": 200,
+      "ms": 66.58737500000007,
+      "htmlBytes": 858230,
+      "gzipBytes": 51029,
+      "reactDataShare": 0.6036388846812626,
+      "elements": 4183
+    },
+    {
+      "label": "films list",
+      "path": "/films",
+      "status": 200,
+      "ms": 42.55491699999993,
+      "htmlBytes": 711754,
+      "gzipBytes": 33611,
+      "reactDataShare": 0.6143541167313425,
+      "elements": 4035
+    },
+    {
+      "label": "cinemas list",
+      "path": "/cinemas",
+      "status": 200,
+      "ms": 8.551791999999978,
+      "htmlBytes": 121562,
+      "gzipBytes": 12505,
+      "reactDataShare": 0.6170184761685396,
+      "elements": 616
+    },
+    {
+      "label": "whats-on busiest day",
+      "path": "/?date=2026-12-05",
+      "status": 200,
+      "ms": 59.11449999999991,
+      "htmlBytes": 823023,
+      "gzipBytes": 49532,
+      "reactDataShare": 0.6007705738478755,
+      "elements": 3970
+    },
+    {
+      "label": "film page (default)",
+      "path": "/films/the-hunger-games-sunrise-on-the-reaping-1300968",
+      "status": 200,
+      "ms": 136.397833,
+      "htmlBytes": 2719071,
+      "gzipBytes": 129131,
+      "reactDataShare": 0.6176712561018083,
+      "elements": 12186
+    },
+    {
+      "label": "film busiest film-day",
+      "path": "/films/the-hunger-games-sunrise-on-the-reaping-1300968?date=2026-12-03",
+      "status": 200,
+      "ms": 156.50954100000035,
+      "htmlBytes": 2719260,
+      "gzipBytes": 129202,
+      "reactDataShare": 0.6176746614887874,
+      "elements": 12187
+    },
+    {
+      "label": "film page (small)",
+      "path": "/films/a-talent-for-murder-1084409",
+      "status": 200,
+      "ms": 15.956957999999759,
+      "htmlBytes": 61735,
+      "gzipBytes": 7664,
+      "reactDataShare": 0.640641451364704,
+      "elements": 288
+    },
+    {
+      "label": "cinema busiest tomorrow",
+      "path": "/cinemas/vue-westfield-stratford-city?date=2026-12-03",
+      "status": 200,
+      "ms": 22.336291999999958,
+      "htmlBytes": 248105,
+      "gzipBytes": 15678,
+      "reactDataShare": 0.6101086233651075,
+      "elements": 1121
+    }
+  ],
+  "javascript": {
+    "files": 9,
+    "gzipBytes": 186919
+  }
+}

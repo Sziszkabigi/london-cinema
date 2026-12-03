@@ -2,6 +2,7 @@ import Link from "next/link";
 import { FilmMeta } from "@/components/films/film-meta";
 import { FilmPoster } from "@/components/films/film-poster";
 import type { FilmListing } from "@/domain/listings";
+import { MoreCinemas } from "./more-cinemas";
 import { ShowtimeList } from "./showtime-list";
 import { VenueShowtimes } from "./venue-showtimes";
 
@@ -24,6 +25,7 @@ export function FilmListingCard({
   listing,
   links,
   variant = "whats-on",
+  more,
 }: {
   listing: FilmListing;
   /**
@@ -32,6 +34,14 @@ export function FilmListingCard({
    */
   links: { film: (slug: string) => string; cinema?: (slug: string) => string };
   variant?: "whats-on" | "venue";
+  /**
+   * What's on (Stage 7): the matching cinemas not shown yet, loaded on
+   * demand by "Show all cinemas (N more)". Omitted when none are hidden.
+   */
+  more?: Omit<
+    React.ComponentProps<typeof MoreCinemas>,
+    "filmHref" | "filmTitle"
+  >;
 }) {
   const { film, venues } = listing;
   const filmHref = links.film(film.slug);
@@ -92,6 +102,9 @@ export function FilmListingCard({
               }
             />
           ))}
+          {more && more.hiddenCount > 0 && (
+            <MoreCinemas {...more} filmHref={filmHref} filmTitle={film.title} />
+          )}
         </div>
       )}
     </article>

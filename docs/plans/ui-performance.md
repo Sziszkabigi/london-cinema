@@ -44,10 +44,14 @@ JavaScript on first load: 9 files, 183 KB (gzip).
 
 | Page (worst case)                                     | HTML               | Gzip    | Elements |
 | ----------------------------------------------------- | ------------------ | ------- | -------- |
-| What's on, busiest day, page 1, no filters            | ≤ 600 KB           | ≤ 60 KB | ≤ 4,000  |
+| What's on, busiest day, page 1, no filters (\*)       | ≤ 600 KB           | ≤ 60 KB | ≤ 4,000  |
 | Film page, busiest film-day (Avengers 16 Dec), page 1 | ≤ 600 KB           | ≤ 60 KB | ≤ 4,000  |
 | /films, page 1                                        | ≤ 400 KB           | ≤ 40 KB | ≤ 2,500  |
 | Small pages (cinema day, Bear Hunt, /cinemas)         | no worse than +10% |         |          |
+
+(\*) Accepted exceptions on 2026-12-03 (Stage 7): 823 KB uncompressed on
+the busiest day and 4,183 elements tomorrow. The goals stay as written;
+they're reassessed in Stage 11.
 
 Also:
 
@@ -369,23 +373,165 @@ patch: `backups/stage6-calendar-variant-20261202/`.
 
 ### Stage 7: What's on, paginated
 
-- **20 films per page** (`?page=2`), in the current order (most showtimes
-  first). "Showing 1–20 of 71 films", with numbered pages and previous and
-  next links that keep all filters.
-- **Each card shows up to 4 cinemas** at first. **"Show all cinemas (N)"
-  loads the rest on demand, in place,** without leaving the page:
-  - With JavaScript, a small Client Component fetches the remaining
-    cinemas' showtimes from a read-only route (validated parameters; the
-    same query, filters and freshness rule) and renders them with the same
-    showtime components. Focus moves to the first newly loaded cinema, and
-    a polite live region announces how many were added.
-  - Without JavaScript, the control is a link to the film's page for that
-    date and those filters.
+Refined 2026-12-02 (product review), before implementation.
+
+**Films**
+
+- **20 films per page** (`?page=2`), with "Showing 1–20 of 71 films",
+  numbered pages, and previous and next links that keep the date and every
+  filter (`pageHref`, Stage 5). An out-of-range page falls back to page 1
+  through the canonical redirect.
+- **Order:** by the number of **matching screenings**, descending; then by
+  title (alphabetical, `en-GB`, ignoring case and accents); then by a stable
+  identifier (the film's id), so the order, and therefore what's on each
+  page, never changes between requests.
+- "Matching" means: on the selected date, matching every active filter
+  (search, areas, cinemas, time, format), not started yet, and from venues
+  with fresh listings (the freshness rule). The same conditions as the
+  listings themselves (`src/queries/conditions.ts`), so counts and order
+  can't disagree with what's shown.
+- Pagination happens **in the database** (ordered, `LIMIT 20 OFFSET …`),
+  so a page only loads its own films.
+
+**Cinemas within a film card**
+
+- **Order:** by the number of matching screenings of that film, descending;
+  then by cinema name (alphabetical, `en-GB`); then by a stable identifier
+  (the venue's id).
+- **No cinema selected** (including when area, time or format filters are
+  active): show **at most 6** matching cinemas.
+- **Cinemas explicitly selected:** show **all** selected cinemas with
+  matching screenings for that film, **without the six-cinema limit** (at
+  most 20 can be selected; Stage 4).
+- **"Show all cinemas (N more)"** appears **only when matching cinemas are
+  hidden**, and N is exactly how many.
+  - With JavaScript: loads the rest **on demand, in place**, in the same
+    order, for the same date and filters, from a read-only route
+    (validated parameters, the same query, conditions and freshness rule,
+    skipping the cinemas already shown). Rendered with the same showtime
+    components; focus moves to the first newly loaded cinema, and a polite
+    live region announces how many were added.
+  - Without JavaScript: a link to the film's page for that date and those
+    filters (Stage 5's `filmHref`).
   - **Nothing hidden is preloaded:** the remaining screenings aren't in the
     page until asked for.
-- Estimated for tomorrow: page 1 has 210 showtimes in 80 cinema rows,
-  instead of 2,005.
-- **Accept:** the What's on target is met; the reachability sweep passes.
+
+**Counts stay accurate whatever is paginated or collapsed**
+
+- The results line ("71 films · 2,005 showtimes") counts the whole result
+  set for the date and filters, not just the current page or the visible
+  cinemas. It's computed in the database, with the same conditions.
+- Each card's counts (e.g. its "N more" cinemas) cover all its matching
+  cinemas, shown or hidden.
+- The film and cinema counts in the empty state, the filter options and
+  the "Next screenings" link are unaffected by pagination.
+
+**Estimate and measurement**
+
+- Tomorrow, page 1: at most 20 films × 6 cinemas = 120 cinema rows (about
+  300 showtimes, from today's average of ~2.6 per row), instead of 2,005
+  showtimes. Six cinemas instead of four may put the What's on target
+  (≤ 600 KB, ≤ 4,000 elements) at risk; it's measured, and if it's missed
+  the options are reported before anything else changes.
+
+**Tests**
+
+- Unit: ordering and tie-breakers (equal counts → title → id; cinemas:
+  count → name → id), the six-cinema rule with and without selected
+  cinemas, "N more" only when cinemas are hidden, page parsing and
+  out-of-range pages.
+- Database: counts and order per date, per filter and per freshness rule;
+  stable pages (no film on two pages, none missing); the hidden cinemas
+  route returns exactly the rest, in order.
+- Browser: pagination keeps filters (with and without JavaScript); "Show
+  all cinemas" in place (focus, announcement, keyboard) and as a link
+  without JavaScript; selected cinemas all shown; no button when nothing
+  is hidden; axe; CI-equivalent Linux run.
+
+**Accept:** the What's on target is met (or the options are reported); the
+reachability sweep passes for the seven-day window; counts match the
+database for every tested combination.
+
+- **Done (2026-12-02):**
+  - `src/domain/whats-on-page.ts` (ranking, pages, six-cinema rule),
+    `getWhatsOnPage` and `getHiddenCinemas` (three small queries: counts
+    per film, per cinema for the page's films, then only the shown
+    cinemas' showtimes), `GET /api/whats-on/cinemas`, `Pagination`,
+    `MoreCinemas`. Ranking sorts the per-film counts in TypeScript with the
+    en-GB collator: PostgreSQL can't ignore accents without the `unaccent`
+    extension (a schema change); only the page's screenings are loaded.
+  - Measured (`measurements/before-stage7.json` → `after-stage7.json`):
+    What's on busiest day 5.86 MB → 1.28 MB, 239 → 61 KB gzip, 24,348 →
+    5,244 elements, 222 → 73 ms; tomorrow 5.26 MB → 1.34 MB; JavaScript
+    185 → 187 KB gzip. Reachability 100% for the window.
+  - **Target missed** (≤ 600 KB, ≤ 60 KB gzip, ≤ 4,000 elements): page 1
+    has 20 films, 120 cinema rows and 481 showtimes; class names are
+    621 KB of the 1,283 KB (305 KB in the markup, 316 KB in the React
+    data); each showtime button is 6 elements. Options: A) bring Stage 10
+    (leaner markup) forward; B) A plus 4 cinemas per card; C) A plus 15
+    films per page; D) revise this page's target.
+- **Decisions (2026-12-02, product review):**
+  - **Film ordering in TypeScript is accepted** on two conditions, both
+    met: only the current page's screening details are loaded (the
+    database returns one count per film; screenings only for the page's
+    films and the cinemas shown), and the order is deterministic
+    (screenings, then en-GB title, then film id; tested in unit, database
+    and browser tests).
+  - **Option A only** (B, C and D not approved).
+- **Stage 7 refinement: Stage 10 markup work done early (2026-12-02):**
+  - Component styles (`@layer components` in `globals.css`) for the markup
+    repeated hundreds of times per page: showtime buttons, their badges,
+    notes and list items, and cinema rows. Each is exactly the utilities
+    it replaces.
+  - Fewer elements per showtime (6 → 4, or 3 without badges): the wrapper
+    `<div>` is gone (the list item stacks button and note), the time is
+    the link's own text, and an empty badge line is a CSS pseudo-element.
+    The showtime list drops its wrapper when it shows no note. Accessible
+    names are unchanged.
+  - **Pixels verified:** full-page screenshots of five pages at 320, 375,
+    768 and 1,280 px, plus an expanded card, before and after: 20 of 22
+    identical; the 2 tallest pages differ only by the capture noise also
+    seen between two runs of the unchanged build (the same 4,128 and 4,656
+    pixels). Two 1-pixel shifts found on the way (badges inheriting the
+    time's tabular figures and line height) were fixed before measuring.
+  - **Measured** (`after-stage7.json` → `after-stage7-markup.json`), What's
+    on, busiest day: 1.28 MB → **823 KB** (✗ ≤ 600 KB), 61 → **50 KB gzip**
+    (✓), 5,244 → **3,970 elements** (✓), 73 → 59 ms. Tomorrow: 1.34 MB →
+    858 KB, 5,474 → 4,183 elements. Film and cinema pages, which share the
+    showtime components, are 25–41% smaller. JavaScript 187 KB gzip (✓).
+  - **Mobile** (throttled phone: 4× CPU, 150 ms RTT, 1.6 Mbps; cold cache;
+    median of 5), busiest day: first and largest paint 0.82 → 0.86 s
+    (within noise), DOMContentLoaded 974 → 850 ms, load 1.96 → 1.91 s,
+    blocking time 99 → 93 ms, DOM 5,260 → 3,986 nodes; transfer ~343 KB,
+    now mostly JavaScript and fonts.
+  - **Remaining bottleneck** (823 KB): React's copy of the page for
+    client-side navigation is 495 KB (60%), inherent to the App Router;
+    class names 227 KB, now spread over many small lists (the largest is
+    12.5 KB); booking URLs 63 KB and the screen-reader booking text 88 KB,
+    both content to keep. Only the uncompressed size is still over target.
+  - **Verification note (CI-equivalent Linux runs):** one repeated run
+    (`e2e/ci-local.sh … --repeat-each=3`) stalled for about an hour in
+    `pnpm install` inside the container, with no output. The timings
+    pointed to Docker's VM being paused (e.g. while the Mac slept). It was
+    stopped (its containers were removed by the script; the one temporary
+    copy left by the hard stop was deleted), the container network was
+    checked (npm registry answering in 0.5 s), and the same run passed
+    cleanly: 204/204, nothing left behind. Not a test or code problem.
+- **Accepted performance exceptions (2026-12-03, product review).** Stage
+  7 is complete without further optimisation. The targets above are **not
+  changed and not marked as met**: they stay optimisation goals.
+  - What's on, busiest day, page 1: **823 KB uncompressed HTML** (goal
+    ≤ 600 KB); compressed 50 KB and 3,970 elements meet their goals.
+  - What's on, tomorrow, page 1: **4,183 elements** (goal ≤ 4,000) and
+    858 KB uncompressed.
+  - Why accepted: compressed size, server time (≤ 60 ms) and throttled
+    mobile loading (first paint ~0.86 s, load ~1.9 s, ~93 ms blocking) are
+    good; meeting the uncompressed goal would cost usability (fewer
+    cinemas or films per page) or add complexity, mostly against React's
+    own copy of the page (60%).
+  - Kept: 20 films per page, the six-cinema limit, and every matching
+    explicitly selected cinema.
+  - **To be reassessed in Stage 11's final performance review.**
 
 ### Stage 8: Film pages by date
 
@@ -422,12 +568,43 @@ patch: `backups/stage6-calendar-variant-20261202/`.
   minimal.
 - **Accept:** byte reduction measured with no visual difference; all
   targets met.
+- **Done early, in Stage 7 (2026-12-02):** component classes and fewer
+  wrappers for showtime buttons, badges, notes, showtime lists and cinema
+  rows; verified pixel-identical at four widths (see Stage 7).
+- **Outstanding:**
+  - film cards and posters (20 per page; ~6 KB of classes on What's on);
+  - the Cinema filter's checkbox rows (82 on What's on, ~10 KB);
+  - date pills, chips, links and other one-off lists;
+  - film page and Films list markup (with Stages 8 and 9);
+  - a review of Client Component props (what's serialised into React's
+    data).
 
 ### Stage 11: Accessibility, responsive checks and docs
 
 - axe (or the manual checklist), keyboard-only and no-JS passes, screenshots
   at 320, 375, 768 and 1280 px, the final measurement table, and updates to
   the README, component docs and known limitations.
+- **Final performance review:** re-measure every target with the same
+  method, and reassess the accepted exceptions from Stage 7 (What's on:
+  823 KB uncompressed on the busiest day, 4,183 elements tomorrow), taking
+  the outstanding Stage 10 work into account. Keep, fix or formally revise
+  each one, with the user's approval.
+
+## Future enhancements (not scheduled)
+
+Recorded for later; none of these is part of a stage.
+
+- **Near me (location-based cinema order).** If a user chooses to share
+  their location, each film card could show the **six nearest matching
+  cinemas** instead of the six with the most screenings.
+  - Opt-in only, with the browser's permission prompt; nothing is stored
+    or sent anywhere else, and the page works the same without it.
+  - **Explicitly selected cinemas are still all shown**, as in Stage 7.
+  - Cinemas already have coordinates (`venues.latitude`, `longitude`).
+  - **Not implemented in Stage 7**: no geolocation code until it's planned.
+- **A calendar or "Coming soon"** for screenings beyond the seven-day
+  window, if users ask for it (Stage 6 describes how a calendar would be
+  added).
 
 ## Search engines
 
@@ -443,7 +620,9 @@ patch: `backups/stage6-calendar-variant-20261202/`.
 - **Testing:** Playwright and axe approved as development dependencies.
   The targets and acceptance criteria above are approved.
 - **Page sizes:**
-  - What's on: 20 films per page, with up to 4 cinemas per card at first;
+  - What's on: 20 films per page, with up to 4 cinemas per card at first
+    (**revised 2026-12-02: up to 6**, and all explicitly selected cinemas;
+    see Stage 7);
   - film pages: 15 cinemas per page;
   - /films: 48 films per page.
 - **"Show all cinemas" loads on demand,** without leaving the results page.

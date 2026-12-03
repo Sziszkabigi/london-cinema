@@ -17,7 +17,9 @@ import { listFilmsShowing } from "./films";
 import {
   getListingFilterOptions,
   getNextScreeningDate,
+  getHiddenCinemas,
   getVenueDirectory,
+  getWhatsOnPage,
   getVenueRegions,
   getWhatsOn,
 } from "./whats-on";
@@ -640,3 +642,182 @@ describe("film pages and the films list stop at the window's end", () => {
     ).toBe(0);
   });
 });
+
+describe("What's on, paginated (Stage 7)", () => {
+  /** Adds a fresh venue (ingested, synced now) and returns its id. */
+  async function addVenue(slug: string, name: string, area = "central") {
+    const [row] = await getDb()
+      .insert(venues)
+      .values({
+        slug,
+        name,
+        address: "London",
+        area: area as never,
+        origin: "ingest",
+      })
+      .returning({ id: venues.id });
+    await getDb().insert(venueSources).values({
+      venueId: row.id,
+      source: "clusterflick",
+      sourceRef: slug,
+      lastCompleteSyncAt: NOW,
+    });
+    return row.id;
+  }
+  async function addFilm(slug: string, title: string) {
+    const [row] = await getDb()
+      .insert(films)
+      .values({ slug, title, identityKey: `title:${slug}`, origin: "ingest" })
+      .returning({ id: films.id });
+    return row.id;
+  }
+  let extra = 0;
+  async function addScreening(filmId: number, venueId: number, time: string) {
+    await getDb()
+      .insert(screenings)
+      .values({
+        venueId,
+        filmId,
+        startsAt: londonLocalToUtc(DAY, time),
+        formats: [],
+        source: "clusterflick",
+        sourceRef: `extra-${++extra}`,
+      });
+  }
+  async function idOf(slug: string) {
+    const [row] = await getDb()
+      .select({ id: films.id })
+      .from(films)
+      .where(eq(films.slug, slug));
+    return row.id;
+  }
+  const names = (venuesShown: { venue: { name: string } }[]) =>
+    venuesShown.map((v) => v.venue.name);
+
+  test("totals and order: matching screenings, then title; stale venues excluded", async () => {
+    const result = await getWhatsOnPage(filters(), NOW);
+    // Dune 5 (the stale venue's 16:00 doesn't count), Alien 2, Paddington 2.
+    expect(result.totals).toEqual({ films: 3, showtimes: 9 });
+    expect(result.films.map((f) => [f.film.slug, f.showtimeCount])).toEqual([
+      ["dune", 5],
+      ["alien", 2],
+      ["paddington", 2],
+    ]);
+    expect(result.pageCount).toBe(1);
+    // Cinemas: most screenings, then name.
+    expect(names(result.films[0].venues)).toEqual([
+      "Central One",
+      "Central Two",
+      "Northwest One",
+      "Nowhere Cinema",
+    ]);
+    expect(result.films[0].hiddenCinemas).toBe(0);
+  });
+
+  test("counts and order follow the filters", async () => {
+    const evening = await getWhatsOnPage(filters({ time: "evening" }), NOW);
+    expect(evening.totals).toEqual({ films: 2, showtimes: 3 });
+    expect(evening.films.map((f) => [f.film.slug, f.showtimeCount])).toEqual([
+      ["dune", 2],
+      ["alien", 1],
+    ]);
+    const imax = await getWhatsOnPage(filters({ format: "imax" }), NOW);
+    expect(imax.totals).toEqual({ films: 1, showtimes: 2 });
+    const west = await getWhatsOnPage(filters({ areas: ["west"] }), NOW);
+    expect(west.films.map((f) => f.film.slug)).toEqual(["paddington"]);
+  });
+
+  test("at most 6 cinemas per card, the rest counted and loadable in the same order", async () => {
+    const dune = await idOf("dune");
+    for (let i = 1; i <= 7; i++) {
+      await addScreening(
+        dune,
+        await addVenue(`extra-${i}`, `Extra ${i}`),
+        "18:30",
+      );
+    }
+    // A second screening makes Extra 7 rank right after Central One.
+    await addScreening(dune, await venueId("extra-7"), "21:15");
+
+    const result = await getWhatsOnPage(filters({ areas: ["central"] }), NOW);
+    const card = result.films.find((f) => f.film.slug === "dune")!;
+    // Every matching screening in Central: Central One 2, Central Two 1,
+    // the extras 8 (Northwest One is outside the area).
+    expect(card.showtimeCount).toBe(11);
+    expect(names(card.venues)).toEqual([
+      "Central One",
+      "Extra 7",
+      "Central Two",
+      "Extra 1",
+      "Extra 2",
+      "Extra 3",
+    ]);
+    expect(card.hiddenCinemas).toBe(3);
+    const hidden = await getHiddenCinemas(
+      filters({ areas: ["central"] }),
+      "dune",
+      NOW,
+    );
+    expect(names(hidden)).toEqual(["Extra 4", "Extra 5", "Extra 6"]);
+    // The totals don't depend on what's shown.
+    expect(result.totals.showtimes).toBe(11 + 1 + 1); // + Alien, Paddington
+  });
+
+  test("explicitly selected cinemas are all shown, without the limit", async () => {
+    const dune = await idOf("dune");
+    const slugs: string[] = [];
+    for (let i = 1; i <= 8; i++) {
+      slugs.push(`extra-${i}`);
+      await addScreening(
+        dune,
+        await addVenue(`extra-${i}`, `Extra ${i}`),
+        "18:30",
+      );
+    }
+    const selected = filters({ cinemas: [...slugs, "central-one"].sort() });
+    const card = (await getWhatsOnPage(selected, NOW)).films[0];
+    expect(card.venues).toHaveLength(9);
+    expect(card.hiddenCinemas).toBe(0);
+    expect(await getHiddenCinemas(selected, "dune", NOW)).toEqual([]);
+  });
+
+  test("pages are stable: 20 per page, no film twice, none missing", async () => {
+    const venue = await venueId("central-one");
+    for (let i = 1; i <= 23; i++) {
+      const id = await addFilm(
+        `extra-film-${i}`,
+        `Extra Film ${String(i).padStart(2, "0")}`,
+      );
+      await addScreening(id, venue, "12:00");
+    }
+    const page1 = await getWhatsOnPage(filters(), NOW);
+    const page2 = await getWhatsOnPage(filters({ page: 2 }), NOW);
+    expect(page1.totals.films).toBe(26);
+    expect(page1.pageCount).toBe(2);
+    expect(page1.films).toHaveLength(20);
+    expect(page2.films).toHaveLength(6);
+    const all = [...page1.films, ...page2.films].map((f) => f.film.slug);
+    expect(new Set(all).size).toBe(26);
+    // Ties (1 screening each) are ordered by title, across the page break.
+    const ones = all.filter((s) => s.startsWith("extra-film-"));
+    expect(ones).toEqual(
+      Array.from({ length: 23 }, (_, i) => `extra-film-${i + 1}`),
+    );
+    // Same request, same pages.
+    expect(
+      (await getWhatsOnPage(filters({ page: 2 }), NOW)).films.map(
+        (f) => f.film.slug,
+      ),
+    ).toEqual(page2.films.map((f) => f.film.slug));
+    // Past the last page: no films (the page redirects to page 1).
+    expect((await getWhatsOnPage(filters({ page: 3 }), NOW)).films).toEqual([]);
+  });
+});
+
+async function venueId(slug: string): Promise<number> {
+  const [row] = await getDb()
+    .select({ id: venues.id })
+    .from(venues)
+    .where(eq(venues.slug, slug));
+  return row.id;
+}
