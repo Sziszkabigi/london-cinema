@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import {
   londonDayFromToday,
   seriousA11yViolations,
@@ -12,7 +12,8 @@ const PAGES = [
   ["What's on, filtered", `/?date=${tomorrow}&area=central`],
   ["Films", "/films"],
   ["Cinemas", "/cinemas"],
-  ["Film page", "/films/dune-part-two-2024"],
+  // Tomorrow: the film page shows one date, and today's may be over.
+  ["Film page", `/films/dune-part-two-2024?date=${tomorrow}`],
   ["Cinema page", `/cinemas/vue-islington?date=${tomorrow}`],
   ["Not found", "/films/no-such-film"],
   [

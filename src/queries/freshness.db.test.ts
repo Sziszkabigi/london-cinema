@@ -4,7 +4,7 @@ import { films, screenings, venueSources, venues } from "@/db/schema";
 import { londonDateOf } from "@/domain/london-time";
 import { resetDatabase } from "@/test/db";
 import { hasFreshListings } from "./cinemas";
-import { getUpcomingScreenings } from "./film";
+import { getFilmDay } from "./film";
 import { listFilmsShowing } from "./films";
 import {
   getListingFilterOptions,
@@ -105,10 +105,19 @@ describe("the staleness rule in every public query", () => {
     expect(filmsShowing).toEqual(["film-fresh", "film-seed"]);
 
     // Film pages
-    expect(await getUpcomingScreenings(fresh.filmId, NOW)).toHaveLength(1);
-    expect(await getUpcomingScreenings(stale.filmId, NOW)).toEqual([]);
-    expect(await getUpcomingScreenings(never.filmId, NOW)).toEqual([]);
-    expect(await getUpcomingScreenings(seed.filmId, NOW)).toHaveLength(1);
+    const onFilmPage = async (id: number) =>
+      (
+        await getFilmDay(
+          id,
+          { date, areas: [], cinemas: [] },
+          NOW,
+          new Date(NOW.getTime() + 7 * DAY),
+        )
+      ).totals.showtimes;
+    expect(await onFilmPage(fresh.filmId)).toBe(1);
+    expect(await onFilmPage(stale.filmId)).toBe(0);
+    expect(await onFilmPage(never.filmId)).toBe(0);
+    expect(await onFilmPage(seed.filmId)).toBe(1);
 
     // Empty days: the next date with screenings ignores stale venues.
     const yesterday = { date: "2027-01-09", areas: [], cinemas: [] };

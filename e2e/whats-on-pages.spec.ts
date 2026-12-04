@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "./test";
 import { LIMIT_FIXTURE, limitFixtureDate, PAGING_FIXTURE } from "./fixtures";
 import {
   seriousA11yViolations,
@@ -236,9 +236,14 @@ test.describe("without JavaScript", () => {
     expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(
       `/films/e2e-limit-test-film?date=${day}&area=south-west&time=evening`,
     );
-    // The film page lists every matching cinema.
+    // The film page lists every matching cinema, 15 per page (Stage 8).
     await expect(
       page.locator("main a[href^='https://example.com/book']"),
-    ).toHaveCount(21);
+    ).toHaveCount(15);
+    await expect(
+      page
+        .getByRole("navigation", { name: "Pages" })
+        .getByText("Showing 1–15 of 21 cinemas"),
+    ).toBeVisible();
   });
 });

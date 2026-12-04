@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "./test";
 import { LIMIT_FIXTURE, limitFixtureDate } from "./fixtures";
 import { todayInLondon, tomorrowInLondon } from "./helpers";
 
@@ -79,15 +79,15 @@ test.describe("with JavaScript (desktop)", () => {
       .getByRole("link")
       .click();
     await expect(page).toHaveURL(
-      `/films/dune-part-two-2024?date=${tomorrow}&${selection}#day-${tomorrow}`,
+      `/films/dune-part-two-2024?date=${tomorrow}&${selection}`,
     );
-    for (const name of [
-      "Everyman King's Cross",
-      "Vue Islington",
-      "Evening (17:00–21:00)",
-    ]) {
+    // The film page's filters (the same as What's on) show them.
+    for (const name of ["Everyman King's Cross", "Vue Islington"]) {
       await expect(chip(page, name)).toBeVisible();
     }
+    await expect(page.getByLabel("Time", { exact: true })).toHaveValue(
+      "evening",
+    );
     // The film page applies them: only those cinemas, only evening times.
     expect(await cinemas(page)).toEqual([
       "everyman-kings-cross",
@@ -233,13 +233,13 @@ test.describe("with JavaScript (desktop)", () => {
     expect(await times("The Matrix")).toEqual(["18:30"]);
   });
 
-  test("film page: chips remove one filter each; Show all keeps the date", async ({
+  test("film page: the same filters, one change at a time; Clear filters keeps the date", async ({
     page,
   }) => {
     await page.goto(
       `/films/dune-part-two-2024?date=${tomorrow}&area=central&cinema=vue-islington&time=evening`,
     );
-    await chip(page, "Evening (17:00–21:00)").click();
+    await page.getByLabel("Time", { exact: true }).selectOption("");
     await expect(page).toHaveURL(
       `/films/dune-part-two-2024?date=${tomorrow}&area=central&cinema=vue-islington`,
     );
@@ -249,19 +249,19 @@ test.describe("with JavaScript (desktop)", () => {
       `/films/dune-part-two-2024?date=${tomorrow}&cinema=vue-islington`,
     );
     expect(await cinemas(page)).toEqual(["vue-islington"]);
-    await page.getByRole("link", { name: "Show all" }).click();
+    await page.getByRole("link", { name: "Clear filters" }).click();
     await expect(page).toHaveURL(`/films/dune-part-two-2024?date=${tomorrow}`);
-    await expect(page.getByRole("link", { name: "Show all" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Clear filters" })).toHaveCount(
+      0,
+    );
   });
 
   test("film page: cinema links carry that day and the time/format", async ({
     page,
   }) => {
-    await page.goto(
-      `/films/dune-part-two-2024?date=${tomorrow}&time=evening#day-${tomorrow}`,
-    );
+    await page.goto(`/films/dune-part-two-2024?date=${tomorrow}&time=evening`);
     await page
-      .locator(`section[aria-labelledby="day-${tomorrow}"]`)
+      .getByRole("main")
       .getByRole("link", { name: "Vue Islington", exact: true })
       .click();
     await expect(page).toHaveURL(
@@ -269,12 +269,9 @@ test.describe("with JavaScript (desktop)", () => {
     );
     // "All films on this day" goes back to What's on with the filters.
     await page.goto(
-      `/films/dune-part-two-2024?date=${tomorrow}&area=central&time=evening`,
+      `/films/dune-part-two-2024?date=${dayAfter}&area=central&time=evening`,
     );
-    await page
-      .locator(`section[aria-labelledby="day-${dayAfter}"]`)
-      .getByRole("link", { name: /All films on this day/ })
-      .click();
+    await page.getByRole("link", { name: /All films on this day/ }).click();
     await expect(page).toHaveURL(
       `/?date=${dayAfter}&area=central&time=evening`,
     );
@@ -418,7 +415,7 @@ test.describe("on mobile (with JavaScript)", () => {
       .getByRole("link")
       .click();
     await expect(page).toHaveURL(
-      `/films/dune-part-two-2024?date=${tomorrow}&cinema=vue-islington&time=evening#day-${tomorrow}`,
+      `/films/dune-part-two-2024?date=${tomorrow}&cinema=vue-islington&time=evening`,
     );
     await expect(chip(page, "Vue Islington")).toBeVisible();
   });
@@ -451,7 +448,9 @@ test.describe("without JavaScript", () => {
     expect(new URL(page.url()).pathname + "?" + query(page)).toBe(
       `/films/dune-part-two-2024?date=${tomorrow}&${selection}`,
     );
-    await chip(page, "Evening (17:00–21:00)").click();
+    // The film page's filter form works without JavaScript too.
+    await page.getByLabel("Time", { exact: true }).selectOption("");
+    await page.getByRole("button", { name: "Apply filters" }).click();
     expect(query(page)).toBe(
       `date=${tomorrow}&cinema=everyman-kings-cross&cinema=vue-islington`,
     );
@@ -466,7 +465,9 @@ test.describe("without JavaScript", () => {
       .getByRole("link", { name: /^Today/ })
       .click();
     expect(query(page)).toBe("time=evening");
-    await page.getByRole("link", { name: "Show all" }).click();
+    // Exact: once today's evening is over, the empty state adds "Show all
+    // screenings" too.
+    await page.getByRole("link", { name: "Show all", exact: true }).click();
     expect(new URL(page.url()).search).toBe("");
   });
 });

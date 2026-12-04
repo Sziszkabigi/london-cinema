@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, test } from "./test";
 import { tomorrowInLondon } from "./helpers";
 
 const tomorrow = tomorrowInLondon();
@@ -43,12 +43,13 @@ test.describe("pages render with seed data", () => {
   test("a film page shows its upcoming screenings by cinema", async ({
     page,
   }) => {
-    await page.goto("/films/dune-part-two-2024");
+    // Tomorrow: today's screenings may already have started.
+    await page.goto(`/films/dune-part-two-2024?date=${tomorrowInLondon()}`);
     await expect(
       page.getByRole("heading", { level: 1, name: "Dune: Part Two" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Screenings in the next 7 days" }),
+      page.getByRole("heading", { level: 2, name: /^Tomorrow/ }),
     ).toBeVisible();
     await expect(
       page.getByRole("link", { name: "Vue Islington" }).first(),
@@ -90,7 +91,7 @@ test("booking links open in a new tab and say so", async ({ page }) => {
 });
 
 /** Visible text of an element: its text without visually hidden parts. */
-async function visibleText(locator: import("@playwright/test").Locator) {
+async function visibleText(locator: Locator) {
   return locator.evaluate((el) => {
     const copy = el.cloneNode(true) as HTMLElement;
     copy.querySelectorAll(".sr-only").forEach((n) => n.remove());
@@ -98,7 +99,7 @@ async function visibleText(locator: import("@playwright/test").Locator) {
   });
 }
 /** Accessible name from content: all text, including visually hidden text. */
-async function nameFromContent(locator: import("@playwright/test").Locator) {
+async function nameFromContent(locator: Locator) {
   return locator.evaluate((el) =>
     (el.textContent ?? "").replace(/\s+/g, " ").trim(),
   );
@@ -129,8 +130,9 @@ test("booking links: the name starts with exactly the visible text (WCAG 2.5.3)"
 test("abbreviated badges keep their visible text and add the meaning", async ({
   page,
 }) => {
-  // Seed: a subtitled showing of Parasite at the Prince Charles Cinema.
-  await page.goto(`/films/parasite-2019`);
+  // Seed: daily subtitled showings of Parasite. Tomorrow, not today: the
+  // film page shows one date (today by default), and today's may be over.
+  await page.goto(`/films/parasite-2019?date=${tomorrow}`);
   const link = page
     // Chrome adds a space after the badge line (a flex container), hence \s*.
     .getByRole("link", { name: /SUB \(Subtitled\)\s*, book Parasite/ })

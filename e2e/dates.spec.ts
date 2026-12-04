@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "./test";
 import { farFixtureDate, LIMIT_FIXTURE, limitFixtureDate } from "./fixtures";
 import { londonDayFromToday, todayInLondon } from "./helpers";
 
@@ -168,18 +168,20 @@ test.describe("empty days suggest only dates in the window", () => {
   });
 });
 
-test.describe("film pages and the films list (Stage 8 keeps the layout)", () => {
-  test("a film page lists only the window's days", async ({ page }) => {
-    await page.goto("/films/e2e-limit-test-film");
+test.describe("film pages and the films list", () => {
+  test("a film page offers only the window's days; later ones never appear", async ({
+    page,
+  }) => {
+    await page.goto(`/films/e2e-limit-test-film?date=${fixtureDay}`);
+    await expect(dayLinks(page)).toHaveCount(7);
     await expect(
-      page.getByRole("heading", { name: "Screenings in the next 7 days" }),
+      page.getByText(
+        `${LIMIT_FIXTURE.cinemas.length} cinemas · ${LIMIT_FIXTURE.cinemas.length} showtimes · on 1 of the next 7 days`,
+      ),
     ).toBeVisible();
-    await expect(page.locator(`#day-${fixtureDay}`)).toBeVisible();
-    await expect(page.locator(`#day-${far}`)).toHaveCount(0);
-    // The 21 day-3 screenings, not the one 300 days ahead.
-    await expect(
-      page.locator("main a[href^='https://example.com/book']"),
-    ).toHaveCount(LIMIT_FIXTURE.cinemas.length);
+    // The far screening (300 days ahead) is stored but never offered.
+    await page.goto(`/films/e2e-limit-test-film?date=${far}`);
+    await expect(page).toHaveURL("/films/e2e-limit-test-film");
   });
 
   test("the films list shows films on in the window", async ({ page }) => {

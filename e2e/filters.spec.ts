@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "./test";
 import { LIMIT_FIXTURE, limitFixtureDate } from "./fixtures";
 import { tomorrowInLondon } from "./helpers";
 
@@ -464,17 +464,21 @@ test.describe("without JavaScript", () => {
     await expect(page).toHaveURL(/[?&]date=\d{4}-\d{2}-\d{2}/);
   });
 
-  for (const path of [
-    `/?date=${tomorrow}`,
-    "/films",
-    "/cinemas",
-    "/films/dune-part-two-2024",
-    `/cinemas/vue-islington?date=${tomorrow}`,
-  ]) {
+  for (const [path, content] of [
+    [`/?date=${tomorrow}`, "main h3"],
+    ["/films", "main h3"],
+    ["/cinemas", "main h3"],
+    // One date at a time (Stage 8): the day is the h2, cinemas are rows.
+    [
+      `/films/dune-part-two-2024?date=${tomorrow}`,
+      "main a[href^='https://example.com/book']",
+    ],
+    [`/cinemas/vue-islington?date=${tomorrow}`, "main h3"],
+  ] as const) {
     test(`content is visible on ${path}`, async ({ page }) => {
       await page.goto(path);
       await expect(page.locator("main h2").first()).toBeVisible();
-      await expect(page.locator("main h3").first()).toBeVisible();
+      await expect(page.locator(content).first()).toBeVisible();
     });
   }
 

@@ -12,7 +12,7 @@ import { londonLocalToUtc } from "@/domain/london-time";
 import { resetDatabase } from "@/test/db";
 import { eq } from "drizzle-orm";
 import { browsingWindow, rangeEnd } from "@/domain/date-range";
-import { getUpcomingScreenings } from "./film";
+import { getFilmDay } from "./film";
 import { listFilmsShowing } from "./films";
 import {
   getListingFilterOptions,
@@ -467,86 +467,199 @@ describe("from URL to results", () => {
   });
 });
 
-describe("getUpcomingScreenings with film page filters", () => {
-  async function duneId(): Promise<number> {
+describe("getFilmDay: one date, one page of cinemas (Stage 8)", () => {
+  async function filmId(slug: string): Promise<number> {
     const [row] = await getDb()
       .select({ id: films.id })
       .from(films)
-      .where(eq(films.slug, "dune"));
+      .where(eq(films.slug, slug));
     return row.id;
   }
-  /** "venue YYYY-MM-DD HH:MM" for every showtime (London time), sorted. */
-  const shown = (days: Awaited<ReturnType<typeof getUpcomingScreenings>>) =>
-    days
-      .flatMap((d) =>
-        d.venues.flatMap((v) =>
-          v.showtimes.map(
-            (s) =>
-              `${v.venue.slug} ${d.date} ${s.startsAt.toLocaleTimeString("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit" })}`,
-          ),
-        ),
-      )
-      .sort();
+  const farAhead = new Date("2028-01-01T00:00:00Z");
+  const names = (day: { venues: { venue: { name: string } }[] }) =>
+    day.venues.map((v) => v.venue.name);
+  const times = (day: { venues: { showtimes: { startsAt: Date }[] }[] }) =>
+    day.venues
+      .flatMap((v) => v.showtimes)
+      .map((s) =>
+        s.startsAt.toLocaleTimeString("en-GB", {
+          timeZone: "Europe/London",
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
+      );
 
-  test("no filters: every upcoming, fresh screening on every day", async () => {
-    expect(shown(await getUpcomingScreenings(await duneId(), NOW))).toEqual([
-      "central-one 2027-01-11 13:00",
-      "central-one 2027-01-11 19:00",
-      "central-one 2027-07-01 21:30",
-      "central-two 2027-01-11 14:00",
-      "northwest-one 2027-01-11 20:00",
-      "nowhere 2027-01-11 15:00",
+  test("counts and order: screenings, then name; stale venues excluded", async () => {
+    const day = await getFilmDay(
+      await filmId("dune"),
+      filters(),
+      NOW,
+      rangeEnd(browsingWindow(TODAY)),
+    );
+    // Central One 2; then 1 each, by name. Stale Central's 16:00 is hidden.
+    expect(names(day)).toEqual([
+      "Central One",
+      "Central Two",
+      "Northwest One",
+      "Nowhere Cinema",
     ]);
+    expect(day.totals).toEqual({ cinemas: 4, showtimes: 5 });
+    expect(day.pageCount).toBe(1);
+    // In the window (10–16 Jan): only 11 Jan. July is outside it.
+    expect(day.daysWithScreenings).toBe(1);
+    expect(
+      (await getFilmDay(await filmId("dune"), filters(), NOW, farAhead))
+        .daysWithScreenings,
+    ).toBe(2);
   });
 
-  test("areas OR, cinemas OR, AND between them", async () => {
-    const id = await duneId();
+  test("areas OR, cinemas OR, AND between them; format", async () => {
+    const id = await filmId("dune");
+    const day = (overrides: Partial<ListingFilters>) =>
+      getFilmDay(id, filters(overrides), NOW, farAhead);
+    expect(names(await day({ areas: ["north-west", "west"] }))).toEqual([
+      "Northwest One",
+    ]);
     expect(
-      shown(
-        await getUpcomingScreenings(id, NOW, {
-          areas: ["north-west", "west"],
-          cinemas: [],
-        }),
-      ),
-    ).toEqual(["northwest-one 2027-01-11 20:00"]);
-    expect(
-      shown(
-        await getUpcomingScreenings(id, NOW, {
+      names(
+        await day({
           areas: ["central"],
           cinemas: ["central-two", "northwest-one"],
         }),
       ),
-    ).toEqual(["central-two 2027-01-11 14:00"]);
+    ).toEqual(["Central Two"]);
+    const imax = await day({ format: "imax" });
+    expect(names(imax)).toEqual(["Central One", "Northwest One"]);
+    expect(imax.totals).toEqual({ cinemas: 2, showtimes: 2 });
   });
 
   test("time of day uses London hours, in GMT and in BST", async () => {
-    const id = await duneId();
-    const at = (time: "morning" | "afternoon" | "evening" | "late") =>
-      getUpcomingScreenings(id, NOW, { areas: [], cinemas: [], time });
-    expect(shown(await at("afternoon"))).toEqual([
-      "central-one 2027-01-11 13:00",
-      "central-two 2027-01-11 14:00",
-      "nowhere 2027-01-11 15:00",
+    const id = await filmId("dune");
+    const at = (date: string, time: "afternoon" | "evening" | "late") =>
+      getFilmDay(id, filters({ date, time }), NOW, farAhead);
+    expect(times(await at(DAY, "afternoon")).sort()).toEqual([
+      "13:00",
+      "14:00",
+      "15:00",
     ]);
-    expect(shown(await at("evening"))).toEqual([
-      "central-one 2027-01-11 19:00",
-      "northwest-one 2027-01-11 20:00",
-    ]);
+    expect(times(await at(DAY, "evening")).sort()).toEqual(["19:00", "20:00"]);
     // 21:30 BST is 20:30 UTC: late, not evening.
-    expect(shown(await at("late"))).toEqual(["central-one 2027-07-01 21:30"]);
-    expect(shown(await at("morning"))).toEqual([]);
+    expect(times(await at("2027-07-01", "late"))).toEqual(["21:30"]);
+    expect(times(await at("2027-07-01", "evening"))).toEqual([]);
+    // Days with screenings follow the time of day too.
+    expect((await at(DAY, "late")).daysWithScreenings).toBe(1);
   });
 
-  test("format, combined with the others", async () => {
+  test("15 cinemas per page; only the page's showtimes; stable pages", async () => {
+    const id = await filmId("dune");
+    for (let i = 1; i <= 20; i++) {
+      const [venue] = await getDb()
+        .insert(venues)
+        .values({
+          slug: `extra-${String(i).padStart(2, "0")}`,
+          name: `Extra ${String(i).padStart(2, "0")}`,
+          address: "London",
+          area: "central",
+          origin: "ingest",
+        })
+        .returning({ id: venues.id });
+      await getDb()
+        .insert(venueSources)
+        .values({
+          venueId: venue.id,
+          source: "clusterflick",
+          sourceRef: `extra-${i}`,
+          lastCompleteSyncAt: NOW,
+        });
+      await getDb()
+        .insert(screenings)
+        .values({
+          venueId: venue.id,
+          filmId: id,
+          startsAt: londonLocalToUtc(DAY, "18:00"),
+          formats: [],
+          source: "clusterflick",
+          sourceRef: `extra-screening-${i}`,
+        });
+    }
+    const page1 = await getFilmDay(id, filters(), NOW, farAhead);
+    const page2 = await getFilmDay(id, filters({ page: 2 }), NOW, farAhead);
+    expect(page1.totals).toEqual({ cinemas: 24, showtimes: 25 });
+    expect(page1.pageCount).toBe(2);
+    expect(page1.venues).toHaveLength(15);
+    expect(page2.venues).toHaveLength(9);
+    // Central One (2) first; then 1 each by name, across the page break.
+    expect(names(page1)[0]).toBe("Central One");
+    const all = [...names(page1), ...names(page2)];
+    expect(new Set(all).size).toBe(24);
+    expect(all.slice(1)).toEqual(
+      [...all.slice(1)].sort((a, b) => a.localeCompare(b, "en-GB")),
+    );
+    // Only the page's cinemas' showtimes are loaded.
+    expect(page2.venues.flatMap((v) => v.showtimes)).toHaveLength(9);
+    // Past the last page: no cinemas (the page redirects to page 1).
     expect(
-      shown(
-        await getUpcomingScreenings(await duneId(), NOW, {
-          areas: ["central"],
-          cinemas: [],
-          format: "imax",
-        }),
-      ),
-    ).toEqual(["central-one 2027-01-11 13:00"]);
+      (await getFilmDay(id, filters({ page: 3 }), NOW, farAhead)).venues,
+    ).toEqual([]);
+
+    // Selected cinemas: all of them, no 15 limit, one page.
+    const selected = Array.from(
+      { length: 18 },
+      (_, i) => `extra-${String(i + 1).padStart(2, "0")}`,
+    );
+    const chosen = await getFilmDay(
+      id,
+      filters({ cinemas: selected }),
+      NOW,
+      farAhead,
+    );
+    expect(chosen.venues).toHaveLength(18);
+    expect(chosen.pageCount).toBe(1);
+  });
+
+  test("the London date: 00:30 BST belongs to its own day, not the evening before", async () => {
+    // Paddington at West One, 00:30 BST on 3 July = 23:30 UTC on 2 July.
+    const id = await filmId("paddington");
+    const on = (date: string) =>
+      getFilmDay(id, filters({ date }), NOW, farAhead);
+    expect(times(await on("2027-07-03"))).toEqual(["00:30"]);
+    expect((await on("2027-07-02")).venues).toEqual([]);
+  });
+
+  test("filter options for one film: its cinemas and formats that day", async () => {
+    const options = await getListingFilterOptions(
+      filters(),
+      NOW,
+      await filmId("alien"),
+    );
+    // Alien on 11 Jan: Central One (21:30) and Northwest One (18:00, 35mm).
+    expect(
+      options.cinemas.filter((c) => c.hasScreenings).map((c) => c.slug),
+    ).toEqual(["central-one", "northwest-one"]);
+    expect(options.formats.map((f) => f.id)).toEqual(["35mm"]);
+    expect(
+      options.areas.filter((a) => a.hasScreenings).map((a) => a.id),
+    ).toEqual(["central", "north-west"]);
+    // Every cinema is still in the list (for names and regions), only
+    // marked as without screenings of this film.
+    expect(options.cinemas.length).toBe(VENUES.length);
+  });
+
+  test("the next matching date for this film, within the window", async () => {
+    const id = await filmId("dune");
+    const window = rangeEnd(browsingWindow(TODAY));
+    const next = (overrides: Partial<ListingFilters>, until = window) =>
+      getNextScreeningDate(
+        filters({ date: TODAY, ...overrides }),
+        NOW,
+        until,
+        id,
+      );
+    expect(await next({})).toBe(DAY);
+    expect(await next({ date: DAY })).toBeNull(); // July is outside
+    expect(await next({ date: DAY }, farAhead)).toBe("2027-07-01");
+    // Only this film: Paddington's 11 Jan screenings don't count for Dune.
+    expect(await next({ cinemas: ["west-one"] })).toBeNull();
   });
 });
 
@@ -613,29 +726,14 @@ describe("next screenings within the browsing window (London dates)", () => {
   });
 });
 
-describe("film pages and the films list stop at the window's end", () => {
+describe("the films list stops at the window's end", () => {
   test("screenings beyond the window are stored but not listed", async () => {
-    const [dune] = await getDb()
-      .select({ id: films.id })
-      .from(films)
-      .where(eq(films.slug, "dune"));
     const end = rangeEnd(browsingWindow(TODAY));
-    const days = await getUpcomingScreenings(
-      dune.id,
-      NOW,
-      { areas: [], cinemas: [] },
-      end,
-    );
-    expect(days.map((d) => d.date)).toEqual([DAY]); // not 2027-07-01
-    expect(
-      (await getUpcomingScreenings(dune.id, NOW)).map((d) => d.date),
-    ).toEqual([DAY, "2027-07-01"]);
-
     const titles = async (until?: Date) =>
       (await listFilmsShowing({}, NOW, until)).map((f) => f.film.slug).sort();
     expect(await titles(end)).toEqual(["alien", "dune", "paddington"]);
-    // Paddington's 11 Jan screenings are in the window anyway; with a
-    // window that has passed them, only July remains.
+    // With a window that has passed the January screenings, only July
+    // remains, outside it.
     expect(
       (await listFilmsShowing({}, new Date("2027-06-30T12:00:00Z"), end))
         .length,

@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { Showtime, VenueSummary } from "./listings";
 import {
   CINEMAS_PER_FILM,
+  FILM_CINEMAS_PER_PAGE,
   FILMS_PER_PAGE,
+  filmCinemaPage,
   orderVenueShowtimes,
   pageCount,
   pageNumbers,
@@ -79,6 +81,23 @@ describe("rankVenues", () => {
       venue(2, "BFI Southbank", 2),
     ]);
     expect(ranked.map((v) => v.venueId)).toEqual([7, 2, 3, 5]);
+  });
+});
+
+describe("rankVenues is deterministic", () => {
+  it("the same order whatever order the rows arrive in", () => {
+    const rows = [
+      venue(4, "Vue Islington", 1),
+      venue(2, "BFI Southbank", 3),
+      venue(9, "BFI Southbank", 1),
+      venue(1, "Arthouse", 1),
+      venue(3, "BFI Southbank", 1),
+    ];
+    const expected = [2, 1, 3, 9, 4];
+    expect(rankVenues(rows).map((v) => v.venueId)).toEqual(expected);
+    expect(rankVenues([...rows].reverse()).map((v) => v.venueId)).toEqual(
+      expected,
+    );
   });
 });
 
@@ -169,5 +188,29 @@ describe("orderVenueShowtimes", () => {
 
   it("leaves out ranked venues without rows", () => {
     expect(orderVenueShowtimes(["x"], [])).toEqual([]);
+  });
+});
+
+describe("filmCinemaPage (a film's page, Stage 8)", () => {
+  const ranked = Array.from({ length: 21 }, (_, i) => `cinema-${i + 1}`);
+
+  it("15 cinemas per page, in ranking order, without overlaps", () => {
+    expect(FILM_CINEMAS_PER_PAGE).toBe(15);
+    const one = filmCinemaPage(ranked, 1, false);
+    const two = filmCinemaPage(ranked, 2, false);
+    expect(one.pageCount).toBe(2);
+    expect(one.onPage).toEqual(ranked.slice(0, 15));
+    expect(two.onPage).toEqual(ranked.slice(15));
+    expect(filmCinemaPage(ranked, 3, false).onPage).toEqual([]);
+    expect(filmCinemaPage(ranked.slice(0, 15), 1, false).pageCount).toBe(1);
+    expect(filmCinemaPage([], 1, false)).toEqual({ onPage: [], pageCount: 1 });
+  });
+
+  it("selected cinemas: all of them on one page, no 15 limit", () => {
+    expect(filmCinemaPage(ranked.slice(0, 20), 1, true)).toEqual({
+      onPage: ranked.slice(0, 20),
+      pageCount: 1,
+    });
+    expect(filmCinemaPage(ranked, 2, true).onPage).toEqual([]);
   });
 });

@@ -19,6 +19,9 @@ export const FILMS_PER_PAGE = 20;
 /** Cinemas a film card shows at first, when no cinema is selected. */
 export const CINEMAS_PER_FILM = 6;
 
+/** Cinemas per page on a film's page (Stage 8), when none is selected. */
+export const FILM_CINEMAS_PER_PAGE = 15;
+
 const collator = new Intl.Collator("en-GB", { sensitivity: "base" });
 
 /** A film's matching screenings on the day (from the database). */
@@ -149,3 +152,38 @@ export function orderVenueShowtimes(
     return [entry];
   });
 }
+
+// ---------------------------------------------------------------------------
+// A film's page for one date (Stage 8)
+// ---------------------------------------------------------------------------
+
+/**
+ * The cinemas on one page of a film's day, from the ranked list (most
+ * screenings, then name, then id): 15 per page, or every one of them when
+ * cinemas are explicitly selected (the filter already limits them to the
+ * selection; no page limit then).
+ */
+export function filmCinemaPage<T>(
+  ranked: readonly T[],
+  page: number,
+  hasCinemaSelection: boolean,
+): { onPage: T[]; pageCount: number } {
+  if (hasCinemaSelection) {
+    return { onPage: page === 1 ? [...ranked] : [], pageCount: 1 };
+  }
+  return {
+    onPage: pageOf(ranked, page, FILM_CINEMAS_PER_PAGE),
+    pageCount: pageCount(ranked.length, FILM_CINEMAS_PER_PAGE),
+  };
+}
+
+/** A film's screenings on one date: one page of cinemas, plus counts. */
+export type FilmDayPage = {
+  venues: { venue: VenueSummary; showtimes: Showtime[] }[];
+  /** Every matching cinema and screening on the date, on any page. */
+  totals: { cinemas: number; showtimes: number };
+  page: number;
+  pageCount: number;
+  /** Dates in the seven-day window with matching screenings of the film. */
+  daysWithScreenings: number;
+};

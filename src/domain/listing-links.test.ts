@@ -116,15 +116,30 @@ describe("film and cinema page links", () => {
       format: "imax",
     });
     expect(filmHref("dune-part-two-2024", full, today)).toBe(
-      `/films/dune-part-two-2024?date=${tomorrow}&area=central&area=north&cinema=picturehouse-central&cinema=vue-islington&format=imax&time=evening#day-${tomorrow}`,
+      `/films/dune-part-two-2024?date=${tomorrow}&area=central&area=north&cinema=picturehouse-central&cinema=vue-islington&format=imax&time=evening`,
     );
   });
 
-  it("film links jump to the day, except today (the top of the page)", () => {
+  it("film links open the same date (one date per film page), never a page number", () => {
     const plain: ListingFilters = { date: today, areas: [], cinemas: [] };
     expect(filmHref("dune", plain, today)).toBe("/films/dune");
-    expect(filmHref("dune", { ...plain, date: tomorrow }, today)).toBe(
-      `/films/dune?date=${tomorrow}#day-${tomorrow}`,
+    expect(filmHref("dune", { ...plain, date: tomorrow, page: 3 }, today)).toBe(
+      `/films/dune?date=${tomorrow}`,
+    );
+  });
+
+  it("film page links: dates reset the page; pages keep every selection", () => {
+    const onFilm = { ...filmPageFilters(full), page: 2 };
+    // A date link drops the page (filmPageFilters never carries one).
+    expect(filmHref("dune", { ...onFilm, date: "2026-12-05" }, today)).toBe(
+      "/films/dune?date=2026-12-05&area=central&area=north&cinema=picturehouse-central&cinema=vue-islington&format=imax&time=evening",
+    );
+    // Page links on a film's page keep the date and filters.
+    expect(pageHref(filmPageFilters(full), 3, today, "/films/dune")).toBe(
+      `/films/dune?date=${tomorrow}&area=central&area=north&cinema=picturehouse-central&cinema=vue-islington&format=imax&time=evening&page=3`,
+    );
+    expect(pageHref(filmPageFilters(full), 1, today, "/films/dune")).toBe(
+      `/films/dune?date=${tomorrow}&area=central&area=north&cinema=picturehouse-central&cinema=vue-islington&format=imax&time=evening`,
     );
   });
 

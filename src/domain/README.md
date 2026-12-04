@@ -30,6 +30,8 @@ helpers such as converting times to London time.
   films ranked by matching screenings, then title (en-GB), then id;
   cinemas by screenings, then name, then id; at most 6 cinemas per card
   unless cinemas are selected; page numbers and "Showing 21–40 of 71".
+  Film pages (Stage 8): `filmCinemaPage`, 15 cinemas per page, or every
+  selected cinema.
 - `listing-links.ts`: every link that carries selections (Stage 5): What's
   on date, search and page links, film and cinema page links (only the
   selections each page uses), chips, empty-state actions and canonical
@@ -37,9 +39,7 @@ helpers such as converting times to London time.
 - `tracking-params.ts`: standard UTM parameters, kept through What's on's
   canonical redirect (after the filters) but never part of the filters,
   the canonical URL or the links the app builds. Nothing reads them yet.
-- `film-screenings.ts`: `FilmDetails` and `groupScreeningsByDay`, which groups
-  by London date (so a 23:30 BST screening stays on its day), then cinema,
-  then time.
+- `film-screenings.ts`: `FilmDetails` (a film page's film).
 - `display.ts`: how things are shown: London times, runtimes, day labels
   (`dayOptions`, `describeDay`), badges and shared notes.
 - `films-list.ts`: the Films page. `mergeFilmShowings` sorts by title,

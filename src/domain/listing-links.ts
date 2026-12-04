@@ -11,7 +11,7 @@
  * | Target       | date | q   | areas | cinemas | time | format | page |
  * | ------------ | ---- | --- | ----- | ------- | ---- | ------ | ---- |
  * | What's on    | ✓    | ✓   | ✓     | ✓       | ✓    | ✓      | ✓*   |
- * | Film page    | ✓    |     | ✓     | ✓       | ✓    | ✓      |      |
+ * | Film page    | ✓    |     | ✓     | ✓       | ✓    | ✓      | ✓*   |
  * | Cinema page  | ✓    |     |       |         | ✓    | ✓      |      |
  *
  * \* Only pagination links keep the page; every other change starts again
@@ -66,15 +66,20 @@ export function withSearch(
   return q ? { ...next, q } : next;
 }
 
-/** A results page, keeping every selection. Page 1 has no parameter. */
+/**
+ * A results page, keeping every selection. Page 1 has no parameter. `path`
+ * is What's on ("/") or a film's page (with its selections, `filmPageFilters`).
+ */
 export function pageHref(
   filters: ListingFilters,
   page: number,
   today: string,
+  path = "/",
 ): string {
   return listingFiltersHref(
     { ...filters, page: page >= 2 ? page : undefined },
     today,
+    path,
   );
 }
 
@@ -102,27 +107,17 @@ export function cinemaPageFilters(filters: ListingFilters): ListingFilters {
   return next;
 }
 
-/** The id of a film page's section for one day (its jump target). */
-export function filmDayId(date: string): string {
-  return `day-${date}`;
-}
-
 /**
- * A film's page with the compatible selections. For a date other than
- * today, it jumps to that day's section (`#day-…`), which works with or
- * without JavaScript.
+ * A film's page with the compatible selections, for the same date (it
+ * shows one date at a time, Stage 8). Never a page number: page 2 of
+ * What's on isn't page 2 of a film's cinemas.
  */
 export function filmHref(
   slug: string,
   filters: ListingFilters,
   today: string,
 ): string {
-  const href = listingFiltersHref(
-    filmPageFilters(filters),
-    today,
-    `/films/${slug}`,
-  );
-  return filters.date === today ? href : `${href}#${filmDayId(filters.date)}`;
+  return listingFiltersHref(filmPageFilters(filters), today, `/films/${slug}`);
 }
 
 /** A cinema's page with the compatible selections. */

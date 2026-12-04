@@ -20,7 +20,7 @@ Reusable React UI components (screening lists, film cards, filters, ...).
     `src/domain/listing-links.ts` (What's on, film and cinema pages, chips,
     empty states).
   - `FilterChipList` and `ActiveFilters` (`filter-chips.tsx`): removable
-    chips (plain links); `ActiveFilters` adds "Show all" (film and cinema
+    chips (plain links); `ActiveFilters` adds "Show all" (cinema
     pages).
   - `SearchBar` and `FilterBar` (client): real GET forms that work without
     JavaScript. With JavaScript, they navigate client-side to the canonical
@@ -57,8 +57,9 @@ Reusable React UI components (screening lists, film cards, filters, ...).
     - Desktop: the seven days in one row.
     - No calendar, by product decision; the plan's Stage 6 describes how
       to add one.
-  - `Pagination`: What's on's page links ("Showing 21–40 of 71 films",
-    previous, numbers, next); plain links that keep every filter.
+  - `Pagination`: page links for What's on and film pages ("Showing 21–40
+    of 71 films", "… of 66 cinemas", previous, numbers, next); plain links
+    that keep every filter.
   - `MoreCinemas` (client): "Show all cinemas (N more)" on a film card,
     only when cinemas are hidden. A link to the film page without
     JavaScript; with it, loads the rest in place from the read-only route,

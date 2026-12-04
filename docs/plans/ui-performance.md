@@ -535,21 +535,90 @@ database for every tested combination.
 
 ### Stage 8: Film pages by date
 
+Refined 2026-12-03 (product review), before implementation:
+
 - **One date at a time, defaulting to today** (London time), within the
-  seven-day browsing window (Stage 6). There's no automatic jump: a film
-  with nothing today shows "No screenings today. Next screenings: Sat 5
-  Dec", with a direct link, only when that date is in the window.
-- The standard seven-day date selector, keeping the filters.
-- A summary line, e.g. "66 cinemas on Sat 5 Dec · screenings on 4 of the
-  next 7 days".
-- The same Area filter as What's on (reused).
-- Cinemas sorted by region, then name, **15 per page** within a day (the
-  busiest film-day has 66).
+  rolling seven-day browsing window (Stage 6), with the standard seven-day
+  date selector. Going from What's on keeps the date and the compatible
+  filters (Stage 5).
+- **Cinemas, 15 per page,** ordered by the film's matching screenings that
+  day (descending), then cinema name (en-GB), then a stable identifier
+  (the venue's id), like What's on's cards (Stage 7). Ordering and counts
+  use the selected date, the active filters and the freshness rule.
+- **Explicitly selected cinemas:** all of them with matching screenings,
+  without the 15-cinema limit (one page).
+- Only the current page's screening details are loaded.
+- Pages keep every compatible filter; a date or filter change starts at
+  page 1. A page past the last one redirects to page 1.
+- **No matching screenings on the date:** the next matching date in the
+  window, as a link ("Next screenings: Sat 5 Dec"), never an automatic
+  jump; the existing recovery options stay ("Show all screenings", "See
+  what's on today", "All films on this day").
+- A summary line, e.g. "66 cinemas · 1,061 showtimes · on 4 of the next 7
+  days".
 - URLs: `/films/<slug>?date=…&area=…&page=…`. The plain `/films/<slug>`
   (today) stays canonical and keeps working.
+- Visual design, accessibility and no-JavaScript behaviour preserved.
+- Tests must not depend on the day of the week (e2e/README.md).
 - **Measured worst case:** the busiest film-day page in the window, page 1.
 - **Accept:** the film page target is met; every film-day and page in the
   window is reachable.
+- **Done (2026-12-03):**
+  - `getFilmDay` (src/queries/film.ts): one GROUP BY per cinema for the
+    day (counts and order), one count of days in the window, then the
+    showtimes of the page's cinemas only. `filmCinemaPage` (15 per page,
+    or every selected cinema). The old all-days query and its grouping
+    helper were removed; their database tests moved to `getFilmDay`.
+  - Film page: the seven-day date selector, chips, a day heading with
+    "All films on this day", "63 cinemas · 315 showtimes · on 7 of the
+    next 7 days", 15 cinemas per page, and the empty states above. Links
+    from What's on carry the date and filters but never a page; Stage 5's
+    jump anchors (`#day-…`) are gone (one date per page).
+  - **Measured** (`measurements/before-stage8.json` → `after-stage8.json`),
+    busiest film-day, with the filter bar: 2.66 MB → **263 KB**, 126 →
+    **20 KB gzip**, 11,932 → **1,262 elements** (✓ target), 138 → 33 ms.
+    Mobile (throttled phone): first paint 1.14 → 0.63 s, DOMContentLoaded
+    2.31 → 0.52 s, load 2.31 → 1.81 s, DOM 11,918 → 1,278 nodes. JavaScript
+    unchanged (187 KB gzip). Reachability 100% for the window.
+  - **Found and fixed during verification:** a hydration race in the
+    What's on filter bar (Stage 4). Under load, a filter changed before
+    React hydrated showed the new value but was never applied (CI-style
+    runs failed "back and forward restore…" 1 in ~2 full runs, never in
+    isolation). The filter bar now reads the form once hydrated and applies
+    any such change; a browser test holds back the JavaScript to prove it
+    (fails without the fix, passes with it).
+  - **A second, related race (2026-12-03):** just after hydration, the
+    filter bar's `isDesktop` state is still false for a moment, so a
+    change then was treated as a mobile change (waiting for "Show results")
+    on desktop. Found by a 1-in-258 failure in repeated Linux runs, read
+    from the kept report (per-run reports, `e2e/ci-local.sh`). Desktop or
+    mobile is now decided at the moment of the change (`matchMedia`).
+    Checked by repeated Linux runs without retries (a deterministic test
+    would have to fake the browser's media-query timing).
+- **Decision (2026-12-03): all four filters on film pages,** in What's
+  on's order (Area → Cinema → Time → Format), so people arriving from a
+  search engine can refine without going back to What's on.
+  - The shared `FilterBar` with a `path` (`/films/<slug>`): the same
+    multi-select menus, cinema search, area-dependent cinema choices,
+    20-cinema limit, chips and "Clear filters", desktop auto-apply, mobile
+    "Show results" and the no-JS form; the hydration fix protects it too.
+  - Choices for this film (`getListingFilterOptions(…, filmId)`): the
+    cinemas showing it that day, and its formats.
+  - A filter change keeps the date and starts at page 1; ordering, counts,
+    freshness, the window, 15 per page and "every selected cinema" are
+    unchanged. The film page's standalone chips are replaced by the filter
+    bar's (cinema pages keep theirs).
+- **Time of day in browser tests (2026-12-03):** with one date per film
+  page (today by default), a test visiting a plain film page sees nothing
+  late in the evening, once today's screenings have started. Such tests
+  now use tomorrow; a cinema-page test's "Show all" is matched exactly (an
+  empty state adds "Show all screenings"). `e2e/run-at.sh` runs the suite
+  at a pinned time (the seed, the server, the test runner and the browser
+  all read the same moved clock) to check early morning, late evening and
+  the BST date boundary.
+- **Separate commits (2026-12-03):** the What's on hydration fix (with its
+  deterministic test), the per-run reports of `e2e/ci-local.sh`, Stage 8
+  itself (with the time-of-day test corrections and `e2e/run-at.sh`).
 
 ### Stage 9: Films list, paginated
 

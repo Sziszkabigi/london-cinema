@@ -61,10 +61,17 @@ export function FilterBar({
   filters,
   today,
   options,
+  path = "/",
 }: {
   filters: ListingFilters;
   today: string;
   options: ListingFilterOptions;
+  /**
+   * The page the filters apply to: What's on ("/") or a film's page
+   * (`/films/<slug>`, Stage 8). Every link and the form go there, keeping
+   * the date; changes start again at page 1.
+   */
+  path?: string;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -77,7 +84,7 @@ export function FilterBar({
 
   // When the URL changes (chips, date links, back button, or our own
   // update), start again from it, unless another change is about to apply.
-  const appliedHref = listingFiltersHref(filters, today);
+  const appliedHref = listingFiltersHref(filters, today, path);
   useEffect(() => {
     if (timer.current === undefined) setSelection(pick(filters));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by the URL
@@ -126,11 +133,12 @@ export function FilterBar({
       const href = listingFiltersHref(
         { ...filters, ...next, page: undefined },
         today,
+        path,
       );
       if (href === appliedHref) return;
       startTransition(() => router.push(href, { scroll: false }));
     },
-    [filters, today, appliedHref, router],
+    [filters, today, path, appliedHref, router],
   );
 
   // Changes made before hydration. On a slow device the page is usable
@@ -155,6 +163,7 @@ export function FilterBar({
     const href = listingFiltersHref(
       { ...filters, ...fromForm, page: undefined },
       today,
+      path,
     );
     if (href === appliedHref) return;
     setSelection(fromForm);
@@ -199,7 +208,7 @@ export function FilterBar({
     <form
       ref={formRef}
       method="get"
-      action="/"
+      action={path}
       aria-label="Filter screenings"
       aria-busy={isPending}
       onSubmit={(event) => {
@@ -235,7 +244,7 @@ export function FilterBar({
             className={`size-4 transition-transform ${panelOpen ? "rotate-180" : ""}`}
           />
         </button>
-        <ClearFilters filters={filters} today={today} />
+        <ClearFilters filters={filters} today={today} path={path} />
       </div>
 
       <div
@@ -359,6 +368,7 @@ export function FilterBar({
       <SelectionChips
         filters={filters}
         today={today}
+        path={path}
         cinemaName={cinemaName}
         regionOf={regionOf}
       />
@@ -617,16 +627,18 @@ function Select({
 function SelectionChips({
   filters,
   today,
+  path,
   cinemaName,
   regionOf,
 }: {
   filters: ListingFilters;
   today: string;
+  path: string;
   cinemaName: ReadonlyMap<string, string>;
   regionOf: ReadonlyMap<string, RegionId | null>;
 }) {
   const chips = filterChips(filters, {
-    path: "/",
+    path,
     today,
     kinds: ["areas", "cinemas"],
     cinemaName,
@@ -638,7 +650,7 @@ function SelectionChips({
     <div data-dropdown-underlay className="flex flex-wrap items-center gap-2">
       <FilterChipList chips={chips} label="Selected areas and cinemas" />
       <span className="ml-auto hidden md:inline">
-        <ClearFilters filters={filters} today={today} />
+        <ClearFilters filters={filters} today={today} path={path} />
       </span>
     </div>
   );
@@ -648,14 +660,16 @@ function SelectionChips({
 function ClearFilters({
   filters,
   today,
+  path,
 }: {
   filters: ListingFilters;
   today: string;
+  path: string;
 }) {
   if (!hasActiveListingFilters(filters)) return null;
   return (
     <Link
-      href={clearFiltersHref(filters, today)}
+      href={clearFiltersHref(filters, today, path)}
       scroll={false}
       className="text-sm whitespace-nowrap text-muted underline decoration-line underline-offset-4 transition-colors hover:text-gold"
     >

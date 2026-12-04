@@ -225,7 +225,7 @@ function Results({
           <Pagination
             page={results.page}
             pageCount={results.pageCount}
-            totalFilms={filmCount}
+            total={filmCount}
             hrefForPage={(page) => pageHref(filters, page, today)}
           />
         </>

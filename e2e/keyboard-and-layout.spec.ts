@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import { hasHorizontalOverflow, tomorrowInLondon } from "./helpers";
 
 const tomorrow = tomorrowInLondon();
@@ -39,7 +39,7 @@ for (const width of [320, 375, 768, 1280]) {
       `/?date=${tomorrow}`,
       "/films",
       "/cinemas",
-      "/films/dune-part-two-2024",
+      `/films/dune-part-two-2024?date=${tomorrow}`,
       `/cinemas/vue-islington?date=${tomorrow}`,
     ]) {
       await page.goto(path);

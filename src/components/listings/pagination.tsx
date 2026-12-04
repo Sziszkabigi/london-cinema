@@ -2,7 +2,8 @@ import Link from "next/link";
 import { pageNumbers, pagePosition } from "@/domain/whats-on-page";
 
 /**
- * What's on's page links (Stage 7): "Showing 21–40 of 71 films", previous,
+ * Page links (What's on, Stage 7; film pages, Stage 8): "Showing 21–40 of
+ * 71 films", previous,
  * the page numbers and next. Plain links that keep the date and every
  * filter (`hrefForPage`, from `pageHref`), so they work without JavaScript
  * and are crawlable. Nothing is rendered when there's only one page.
@@ -10,16 +11,22 @@ import { pageNumbers, pagePosition } from "@/domain/whats-on-page";
 export function Pagination({
   page,
   pageCount,
-  totalFilms,
+  total,
+  noun = "films",
+  perPage,
   hrefForPage,
 }: {
   page: number;
   pageCount: number;
-  totalFilms: number;
+  /** Everything on all pages, e.g. 71 films. */
+  total: number;
+  /** What's counted: "films" (What's on) or "cinemas" (film pages). */
+  noun?: string;
+  perPage?: number;
   hrefForPage: (page: number) => string;
 }) {
   if (pageCount <= 1) return null;
-  const { first, last } = pagePosition(page, totalFilms);
+  const { first, last } = pagePosition(page, total, perPage);
   const box =
     "flex h-10 min-w-10 items-center justify-center rounded-md border px-3 text-sm transition-colors";
   const idle = `${box} border-line text-muted hover:border-foreground/30 hover:text-foreground`;
@@ -30,7 +37,7 @@ export function Pagination({
       className="flex flex-wrap items-center justify-between gap-3"
     >
       <p className="text-sm text-muted">
-        Showing {first}–{last} of {totalFilms} films
+        Showing {first}–{last} of {total} {noun}
       </p>
       <ul className="flex flex-wrap items-center gap-2">
         {page > 1 && (

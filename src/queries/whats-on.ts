@@ -51,7 +51,11 @@ import {
   showtimeColumns,
   venueSummaryColumns,
 } from "./columns";
-import { selectionConditions, timeOfDayCondition } from "./conditions";
+import {
+  dayConditions,
+  selectionConditions,
+  timeOfDayCondition,
+} from "./conditions";
 import { freshScreenings } from "./freshness";
 
 /**
@@ -157,22 +161,29 @@ export async function getVenueRegions(): Promise<Map<string, RegionId | null>> {
  * Not narrowed by the time, format or search filters, which keeps the
  * controls stable while you change them. "Screenings" means visible ones:
  * not started yet, and from venues with fresh listings.
+ *
+ * With `filmId` (film pages, Stage 8), only that film's screenings count:
+ * the Cinema filter offers the cinemas showing it that day, and the
+ * formats it's shown in.
  */
 export async function getListingFilterOptions(
   filters: ListingFilters,
   now: Date,
+  filmId?: number,
 ): Promise<ListingFilterOptions> {
   const window = screeningWindow({ date: filters.date, now });
   const db = getDb();
 
   // A visible screening of this venue on the day. In the join's ON clause
   // (not the select list), where Drizzle qualifies every column name.
+  const ofFilm = filmId === undefined ? [] : [eq(screenings.filmId, filmId)];
   const onTheDay = window
     ? and(
         eq(screenings.venueId, venues.id),
         gte(screenings.startsAt, window.from),
         lt(screenings.startsAt, window.to),
         freshScreenings(now),
+        ...ofFilm,
       )
     : sql`false`;
 
@@ -201,6 +212,7 @@ export async function getListingFilterOptions(
               gte(screenings.startsAt, window.from),
               lt(screenings.startsAt, window.to),
               freshScreenings(now),
+              ...ofFilm,
             ),
           )
       : Promise.resolve([] as { format: string }[]),
@@ -248,6 +260,8 @@ export async function getNextScreeningDate(
   filters: ListingFilters,
   now: Date,
   until: Date,
+  /** Only this film's screenings (film pages). */
+  filmId?: number,
 ): Promise<string | null> {
   // From the start of the next London day (or now, if that's later).
   const nextDay = londonLocalToUtc(addDays(filters.date, 1), "00:00");
@@ -262,6 +276,7 @@ export async function getNextScreeningDate(
         gte(screenings.startsAt, from),
         lt(screenings.startsAt, until),
         freshScreenings(now),
+        ...(filmId === undefined ? [] : [eq(screenings.filmId, filmId)]),
         ...selectionConditions(filters),
         ...timeOfDayCondition(filters.time),
       ),
@@ -274,22 +289,6 @@ export async function getNextScreeningDate(
 // ---------------------------------------------------------------------------
 // What's on, paginated (Stage 7)
 // ---------------------------------------------------------------------------
-
-/** The conditions of a What's on day: window, freshness and filters. */
-function dayConditions(filters: ListingFilters, now: Date): SQL | null {
-  const window = screeningWindow({
-    date: filters.date,
-    timeOfDay: filters.time,
-    now,
-  });
-  if (!window) return null;
-  return and(
-    gte(screenings.startsAt, window.from),
-    lt(screenings.startsAt, window.to),
-    freshScreenings(now),
-    ...selectionConditions(filters),
-  ) as SQL;
-}
 
 /** Matching screenings per cinema, for the given films (one GROUP BY). */
 async function venueCounts(

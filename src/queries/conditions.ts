@@ -1,11 +1,26 @@
 // Fails the build if this module is ever imported into a Client Component.
 import "server-only";
 
-import { arrayContains, ilike, inArray, or, type SQL, sql } from "drizzle-orm";
+import {
+  and,
+  arrayContains,
+  gte,
+  ilike,
+  inArray,
+  lt,
+  or,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import type { ListingFilters } from "@/domain/listing-filters";
-import { type TimeOfDay, timeOfDayHours } from "@/domain/time-of-day";
+import {
+  screeningWindow,
+  type TimeOfDay,
+  timeOfDayHours,
+} from "@/domain/time-of-day";
 import { films, screenings, venues } from "@/db/schema";
 import { escapeLikePattern } from "./escape-like";
+import { freshScreenings } from "./freshness";
 
 /**
  * The listing filters as SQL conditions, shared by every query that applies
@@ -55,4 +70,25 @@ export function timeOfDayCondition(time: TimeOfDay | undefined): SQL[] {
   return to === null
     ? [sql`${hour} >= ${from}`]
     : [sql`${hour} >= ${from}`, sql`${hour} < ${to}`];
+}
+
+/**
+ * Everything that makes a screening match one listing day: its date and
+ * time of day (one UTC window, not started yet), the freshness rule and the
+ * filters. Null when nothing can match (e.g. "this morning" in the
+ * afternoon). Shared by What's on and film pages, so their counts agree.
+ */
+export function dayConditions(filters: ListingFilters, now: Date): SQL | null {
+  const window = screeningWindow({
+    date: filters.date,
+    timeOfDay: filters.time,
+    now,
+  });
+  if (!window) return null;
+  return and(
+    gte(screenings.startsAt, window.from),
+    lt(screenings.startsAt, window.to),
+    freshScreenings(now),
+    ...selectionConditions(filters),
+  ) as SQL;
 }
