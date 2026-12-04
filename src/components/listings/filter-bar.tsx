@@ -151,6 +151,21 @@ export function FilterBar({
   useEffect(() => {
     const form = formRef.current;
     if (!form) return;
+    // A menu opened then is open on the page but closed in React's state:
+    // nothing under it was made inert, and Escape or a click outside didn't
+    // close it. Make it the open menu (if both were opened, the one with
+    // focus, else the last, and close the other).
+    const opened = [
+      ...form.querySelectorAll<HTMLDetailsElement>("details[data-menu]"),
+    ].filter((menu) => menu.open);
+    const adopted =
+      opened.find((menu) => menu.contains(document.activeElement)) ??
+      opened.at(-1);
+    for (const menu of opened) if (menu !== adopted) menu.open = false;
+    if (adopted) {
+      setOpenMenu(adopted.dataset.menu === "cinema" ? "cinema" : "area");
+    }
+
     const data = new FormData(form);
     const time = String(data.get("time") ?? "");
     const format = String(data.get("format") ?? "");
@@ -261,6 +276,7 @@ export function FilterBar({
               plural: "areas",
             })}
             isActive={selection.areas.length > 0}
+            name="area"
             open={openMenu === "area"}
             onOpenChange={(open) => toggleMenu("area", open)}
           >
@@ -295,6 +311,7 @@ export function FilterBar({
               { all: "All cinemas", plural: "cinemas" },
             )}
             isActive={selection.cinemas.length > 0}
+            name="cinema"
             open={openMenu === "cinema"}
             onOpenChange={(open) => toggleMenu("cinema", open)}
           >
@@ -465,6 +482,13 @@ function CinemaPicker({
 }) {
   const [query, setQuery] = useState("");
   const searchId = useId();
+  // Uncontrolled, so text typed before hydration stays in the box; once
+  // hydrated, the list is narrowed by it.
+  const searchRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const typed = searchRef.current?.value;
+    if (typed) setQuery(typed);
+  }, []);
   const atLimit = selected.length >= MAX_SELECTED_CINEMAS;
   const shown = cinemas.filter((c) => matchesCinemaSearch(c, query));
   const groups = [...REGION_IDS, null]
@@ -487,7 +511,8 @@ function CinemaPicker({
           type="search"
           autoComplete="off"
           placeholder="Search cinemas"
-          value={query}
+          ref={searchRef}
+          defaultValue=""
           onChange={(event) => setQuery(event.currentTarget.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter") event.preventDefault();

@@ -37,6 +37,13 @@ Reusable React UI components (screening lists, film cards, filters, ...).
       the browser test holds back the JavaScript to check this. Desktop
       or mobile is decided at the moment of each change (`matchMedia`), not
       from state that's briefly wrong just after hydration.
+    - The same goes for a menu opened before hydration (`<details>` opens
+      natively): once React is ready it becomes the open menu, so the
+      content under it is made inert and Escape and a click outside close
+      it. The cinema search box is uncontrolled, so text typed before
+      hydration stays and narrows the list. A tap on the mobile "Filters"
+      toggle before hydration does nothing (the panel stays closed and
+      consistent); tapping again works.
     - Applied areas and cinemas are removable chips (plain links).
   - `MultiSelectMenu` (client): a `<details>` dropdown styled like the
     selects. Escape closes it and returns focus; a click or Tab outside

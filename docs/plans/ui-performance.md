@@ -616,9 +616,16 @@ Refined 2026-12-03 (product review), before implementation:
   at a pinned time (the seed, the server, the test runner and the browser
   all read the same moved clock) to check early morning, late evening and
   the BST date boundary.
+- **A menu opened before hydration (2026-12-03):** found by the same
+  verification. The `<details>` opened natively, but React's state said
+  closed: nothing under it was inert, and Escape didn't close it. Once
+  hydrated, the filter bar now adopts it; the cinema search keeps text
+  typed before hydration. Browser tests hold back the JavaScript to prove
+  both (they fail without the fix).
 - **Separate commits (2026-12-03):** the What's on hydration fix (with its
   deterministic test), the per-run reports of `e2e/ci-local.sh`, Stage 8
-  itself (with the time-of-day test corrections and `e2e/run-at.sh`).
+  itself (with the time-of-day test corrections and `e2e/run-at.sh`), and
+  the fix for menus opened before hydration.
 
 ### Stage 9: Films list, paginated
 

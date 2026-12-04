@@ -10,12 +10,14 @@ import { ChevronDownIcon } from "@/components/ui/icons";
  *
  * With JavaScript: Escape closes it and returns focus to its toggle, and a
  * click or focus outside closes it. Only one menu is open at a time (the
- * parent controls `open`).
+ * parent controls `open`). `name` marks the <details> (`data-menu`), so the
+ * parent can find a menu opened before hydration.
  *
  * Visually it matches the native selects next to it: same height, border,
  * chevron, and a gold border while something is selected.
  */
 export function MultiSelectMenu({
+  name,
   label,
   summary,
   isActive,
@@ -23,6 +25,8 @@ export function MultiSelectMenu({
   onOpenChange,
   children,
 }: {
+  /** Identifies the menu to its parent, e.g. "area" (`data-menu`). */
+  name: string;
   /** Visible label above the control, e.g. "Area". */
   label: string;
   /** The current selection, e.g. "All areas" or "North, West". */
@@ -81,6 +85,7 @@ export function MultiSelectMenu({
       </span>
       <details
         ref={ref}
+        data-menu={name}
         open={open}
         onToggle={(event) => onOpenChange(event.currentTarget.open)}
         onKeyDown={(event) => {

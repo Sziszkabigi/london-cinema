@@ -24,6 +24,30 @@ async function listedCinemas(page: Page): Promise<string[]> {
   return [...new Set(hrefs.map((h) => h.split(/[/?#]/)[2]))].sort();
 }
 
+/**
+ * Holds back the page's JavaScript until `release()` is called, so controls
+ * can be used before React hydrates them (as on a slow phone; CI hit this
+ * under load). Scripts only: the stylesheet must load, or nothing is
+ * rendered. Deferred scripts hold back DOMContentLoaded too, so go to the
+ * page with `waitUntil: "commit"`.
+ */
+async function holdBackScripts(page: Page): Promise<() => void> {
+  let release = () => {};
+  const ready = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/_next\/static\/.*\.js(\?|$)/, async (route) => {
+    await ready;
+    await route.continue();
+  });
+  return release;
+}
+
+/** Whether each part of the page a floating dropdown can cover is inert. */
+function inertUnderlay(page: Page): Promise<boolean[]> {
+  return page
+    .locator("[data-dropdown-underlay]")
+    .evaluateAll((els) => els.map((el) => (el as HTMLElement).inert));
+}
+
 /** The query string after the path, e.g. "date=…&area=central". */
 function query(page: Page): string {
   return new URL(page.url()).search.slice(1);
@@ -158,10 +182,7 @@ test.describe("filters on desktop (with JavaScript)", () => {
   }) => {
     const url = `/?date=${tomorrow}&area=central&cinema=picturehouse-central&cinema=vue-islington`;
     await page.goto(url);
-    const underlay = page.locator("[data-dropdown-underlay]");
-    await expect(underlay).toHaveCount(2); // the chips row and the results
-    const inert = () =>
-      underlay.evaluateAll((els) => els.map((el) => (el as HTMLElement).inert));
+    await expect(page.locator("[data-dropdown-underlay]")).toHaveCount(2); // the chips row and the results
 
     // The first chip, left of the Cinema dropdown, stays visible but inert.
     const chipBox = await page
@@ -169,7 +190,9 @@ test.describe("filters on desktop (with JavaScript)", () => {
       .boundingBox();
     await menu(page, "Cinema").click();
     await expect(page.locator("details[open]")).toHaveCount(1);
-    expect(await inert()).toEqual([true, true]);
+    // Polled: if the click came before hydration, the menu is adopted (and
+    // the content made inert) once React is ready.
+    await expect.poll(() => inertUnderlay(page)).toEqual([true, true]);
 
     // Clicking the visible chip only closes the menu (no navigation).
     await page.mouse.click(
@@ -177,7 +200,7 @@ test.describe("filters on desktop (with JavaScript)", () => {
       chipBox!.y + chipBox!.height / 2,
     );
     await expect(page.locator("details[open]")).toHaveCount(0);
-    expect(await inert()).toEqual([false, false]);
+    await expect.poll(() => inertUnderlay(page)).toEqual([false, false]);
     expect(page.url()).toMatch(new RegExp(`${url.replace(/[?]/g, "\\?")}$`));
 
     // Closed: the chip works again.
@@ -190,17 +213,7 @@ test.describe("filters on desktop (with JavaScript)", () => {
   test("changes made before the page is ready are applied once it is", async ({
     page,
   }) => {
-    // Hold back the page's JavaScript, so the controls are changed before
-    // React hydrates them (as on a slow phone; CI hit this under load).
-    let release = () => {};
-    const ready = new Promise<void>((resolve) => (release = resolve));
-    // Scripts only: the stylesheet must load, or nothing is rendered.
-    await page.route(/\/_next\/static\/.*\.js(\?|$)/, async (route) => {
-      await ready;
-      await route.continue();
-    });
-    // Deferred scripts hold back DOMContentLoaded too: wait for the
-    // server-rendered controls instead.
+    const release = await holdBackScripts(page);
     await page.goto(`/?date=${tomorrow}`, { waitUntil: "commit" });
     const time = page.getByLabel("Time", { exact: true });
     await expect(time).toBeVisible();
@@ -215,6 +228,47 @@ test.describe("filters on desktop (with JavaScript)", () => {
     await expect(page.getByLabel("Time", { exact: true })).toHaveValue(
       "evening",
     );
+  });
+
+  for (const [name, path] of [
+    ["What's on", "/"],
+    ["a film page", "/films/dune-part-two-2024"],
+  ] as const) {
+    test(`${name}: a menu opened before the page is ready works once it is`, async ({
+      page,
+    }) => {
+      const url = `${path}?date=${tomorrow}&area=central&cinema=picturehouse-central&cinema=vue-islington`;
+      const release = await holdBackScripts(page);
+      await page.goto(url, { waitUntil: "commit" });
+      await expect(page.locator("[data-dropdown-underlay]")).toHaveCount(2);
+      await menu(page, "Cinema").click(); // <details> opens without JavaScript
+      await expect(page.locator("details[open]")).toHaveCount(1);
+      release();
+      // Once React is ready, it's the open menu: the content it floats over
+      // is inert, and Escape closes it and returns focus to its toggle.
+      await expect.poll(() => inertUnderlay(page)).toEqual([true, true]);
+      await page.keyboard.press("Escape");
+      await expect(page.locator("details[open]")).toHaveCount(0);
+      await expect(menu(page, "Cinema")).toBeFocused();
+      await expect.poll(() => inertUnderlay(page)).toEqual([false, false]);
+      expect(page.url()).toMatch(new RegExp(`${url.replace(/[?]/g, "\\?")}$`));
+    });
+  }
+
+  test("text typed in the cinema search before the page is ready still narrows the list", async ({
+    page,
+  }) => {
+    const release = await holdBackScripts(page);
+    await page.goto(`/?date=${tomorrow}`, { waitUntil: "commit" });
+    await menu(page, "Cinema").click();
+    const search = page.getByRole("searchbox", { name: "Search cinemas" });
+    await search.fill("vue");
+    release();
+    const choices = page.locator("details[open]").getByRole("checkbox");
+    await expect(choices).toHaveCount(1);
+    await expect(choices).toHaveAccessibleName("Vue Islington");
+    await expect(search).toHaveValue("vue");
+    await expect(page.getByText("1 cinema found")).toBeAttached();
   });
 
   test("Clear filters keeps the date", async ({ page }) => {
