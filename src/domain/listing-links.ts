@@ -18,6 +18,9 @@
  * at page 1 (page 3 of one result set isn't page 3 of another).
  *
  * All URLs are canonical (`listingFiltersHref`): one URL per selection.
+ *
+ * The Films list (`/films`, Stage 9) has its own two selections, a title
+ * search and a page (`filmsListHref`); nothing travels to or from it.
  */
 import { formatLabel } from "./formats";
 import {
@@ -25,11 +28,12 @@ import {
   clearAllFilters,
   type ListingFilters,
   listingFiltersHref,
+  parsePage,
 } from "./listing-filters";
 import { type RegionId, regionLabel } from "./regions";
 import { TIME_OF_DAY_LABELS } from "./time-of-day";
 import { trackingParams, withTrackingParams } from "./tracking-params";
-import type { RawSearchParams } from "./whats-on-filters";
+import { first, parseSearch, type RawSearchParams } from "./whats-on-filters";
 
 /** Filters without the page (and its value), for "start again at page 1". */
 function firstPage(filters: ListingFilters): ListingFilters {
@@ -284,6 +288,40 @@ export function emptyStateActions(
   }
   actions.push({ kind: "clear", href: clearFiltersHref(filters, today) });
   return actions;
+}
+
+// ---------------------------------------------------------------------------
+// Films list (Stage 9)
+// ---------------------------------------------------------------------------
+
+/** The Films list's selections: a title search and a page (2 or more). */
+export type FilmsListSelection = { q?: string; page?: number };
+
+/**
+ * Untrusted URL parameters → the Films list's selections. Invalid values
+ * are dropped: an empty search is no search, and "1", "0", "abc" or "2.5"
+ * is page 1. Anything else in the URL isn't used.
+ */
+export function parseFilmsList(raw: RawSearchParams): FilmsListSelection {
+  const selection: FilmsListSelection = {};
+  const q = parseSearch(first(raw.q));
+  const page = parsePage(first(raw.page));
+  if (q) selection.q = q;
+  if (page) selection.page = page;
+  return selection;
+}
+
+/**
+ * The Films list's canonical URL: `/films`, then `q`, then `page` (never
+ * page 1). Page links keep the search; a new search or "Clear search"
+ * starts at page 1 (pass no page).
+ */
+export function filmsListHref({ q, page }: FilmsListSelection): string {
+  const params = new URLSearchParams();
+  if (q) params.set("q", q);
+  if (page && page >= 2) params.set("page", String(page));
+  const query = params.toString();
+  return query ? `/films?${query}` : "/films";
 }
 
 // ---------------------------------------------------------------------------

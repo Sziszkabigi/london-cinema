@@ -28,7 +28,7 @@ import postgres from "postgres";
 import { assertSafeTestDatabase } from "../src/db/test-database";
 import { londonDateOf } from "../src/domain/london-time";
 import { e2eDatabaseUrl } from "./database";
-import { addLimitFixture } from "./fixtures";
+import { addFilmsListFixture, addLimitFixture } from "./fixtures";
 
 async function prepareDatabase() {
   const url = e2eDatabaseUrl();
@@ -76,7 +76,9 @@ async function prepareDatabase() {
   // Extra test-only data (fixtures.ts), in this e2e database only.
   const fixtureSql = postgres(url, { max: 1, onnotice: () => {} });
   try {
-    await addLimitFixture(fixtureSql, londonDateOf(new Date()));
+    const today = londonDateOf(new Date());
+    await addLimitFixture(fixtureSql, today);
+    await addFilmsListFixture(fixtureSql, today);
   } finally {
     await fixtureSql.end();
   }

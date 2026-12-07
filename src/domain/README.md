@@ -35,15 +35,19 @@ helpers such as converting times to London time.
 - `listing-links.ts`: every link that carries selections (Stage 5): What's
   on date, search and page links, film and cinema page links (only the
   selections each page uses), chips, empty-state actions and canonical
-  redirects (keeping UTMs).
+  redirects (keeping UTMs). The Films list's URLs (Stage 9):
+  `parseFilmsList` and `filmsListHref` (`/films?q=…&page=…`).
 - `tracking-params.ts`: standard UTM parameters, kept through What's on's
   canonical redirect (after the filters) but never part of the filters,
   the canonical URL or the links the app builds. Nothing reads them yet.
 - `film-screenings.ts`: `FilmDetails` (a film page's film).
 - `display.ts`: how things are shown: London times, runtimes, day labels
   (`dayOptions`, `describeDay`), badges and shared notes.
-- `films-list.ts`: the Films page. `mergeFilmShowings` sorts by title,
-  ignoring a leading "The", "A" or "An".
+- `films-list.ts`: the Films page, paginated (Stage 9): 48 films per
+  page (`FILMS_LIST_PER_PAGE`); `rankFilmsList` orders by that title
+  (en-GB, ignoring case and accents, numbers in numeric order), then the
+  full title, then film id; `filmsListPageOf` and `withNextScreenings`
+  build a page (reusing `pageOf` and `pageCount` from `whats-on-page.ts`).
 - `venues.ts`: chain labels, `groupVenuesByRegion`, location labels (`venuePlaceLabel`, `venueLocationLine`), `mapUrl` (a Google Maps
   link; no API key, nothing is sent until clicked).
 - `slug.ts`: `isSlug`, the URL slug format check, used before any lookup.

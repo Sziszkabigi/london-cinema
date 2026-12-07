@@ -80,7 +80,9 @@ grouped by the phase expected to address them.
 
 - **Postcode search** is on the roadmap (README).
 - **Search** uses `ILIKE` (substring, no typo tolerance). PostgreSQL trigram
-  search (`pg_trgm`) is the natural upgrade.
+  search (`pg_trgm`) is the natural upgrade. It ignores case but **not
+  accents**: "amelie" doesn't find "Amélie" (a possible improvement, in
+  `docs/plans/ui-performance.md`, "Future enhancements").
 - **Filters can't be combined within a type** (e.g. IMAX _or_ Dolby). One
   value per filter keeps URLs and logic simple.
 - **Without JavaScript**, the mobile filter panel can't be opened (search

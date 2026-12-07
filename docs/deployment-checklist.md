@@ -44,7 +44,28 @@ done, `/?utm_source=x` is an indexable duplicate of `/`.
 - [ ] A URL inspection in Google Search Console shows the expected
       user-declared canonical for `/`, one film page and one cinema page.
 
-## 2. Other items recorded elsewhere
+## 2. SEO review before launch
+
+- [ ] **Indexing of paginated pages** (recorded in Stage 9). Today:
+  - `/films`, `/cinemas`, film and cinema pages without parameters are
+    indexable;
+  - every paginated, searched, filtered or dated page (`/films?page=2`,
+    `/films?q=…`, `/?page=2`, `/films/<slug>?date=…&page=2`, …) sends
+    `robots: noindex, follow`. Their links are plain links, so crawlers
+    still follow them and reach every film and cinema page.
+
+  **Decide** whether that's still right for launch, chiefly for the Films
+  list's pages 2 and later, which hold films not on page 1:
+  - **keep `noindex, follow`** and rely on links plus `sitemap.xml` listing
+    every film page with screenings (recommended to start with); or
+  - **index the list pages** (`/films?page=N` indexable, each with a
+    self-referencing canonical; never canonicalised to page 1). Google no
+    longer uses `rel=prev/next`.
+
+  **Verify** in Google Search Console after launch that film pages linked
+  only from later list pages are discovered and indexed.
+
+## 3. Other items recorded elsewhere
 
 - [ ] `sitemap.xml` and `robots.txt` (need the production domain;
       `docs/known-limitations.md`, "Deployment").

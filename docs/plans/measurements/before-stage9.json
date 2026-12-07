@@ -1,0 +1,100 @@
+{
+  "measuredAt": "2026-12-04T17:03:07.099Z",
+  "base": "http://localhost:3001",
+  "pages": [
+    {
+      "label": "whats-on today",
+      "path": "/",
+      "status": 200,
+      "ms": 56.19100000000003,
+      "htmlBytes": 528328,
+      "gzipBytes": 36604,
+      "reactDataShare": 0.5918709589497433,
+      "elements": 2723
+    },
+    {
+      "label": "whats-on tomorrow",
+      "path": "/?date=2026-12-05",
+      "status": 200,
+      "ms": 74.17937499999994,
+      "htmlBytes": 821497,
+      "gzipBytes": 49554,
+      "reactDataShare": 0.600971153881268,
+      "elements": 3971
+    },
+    {
+      "label": "films list",
+      "path": "/films",
+      "status": 200,
+      "ms": 42.82054200000016,
+      "htmlBytes": 702829,
+      "gzipBytes": 33189,
+      "reactDataShare": 0.6143130121267051,
+      "elements": 3981
+    },
+    {
+      "label": "cinemas list",
+      "path": "/cinemas",
+      "status": 200,
+      "ms": 10.107917000000043,
+      "htmlBytes": 121562,
+      "gzipBytes": 12501,
+      "reactDataShare": 0.6170184761685396,
+      "elements": 616
+    },
+    {
+      "label": "whats-on busiest day",
+      "path": "/?date=2026-12-05",
+      "status": 200,
+      "ms": 66.80145799999991,
+      "htmlBytes": 821497,
+      "gzipBytes": 49554,
+      "reactDataShare": 0.600971153881268,
+      "elements": 3971
+    },
+    {
+      "label": "film page (default)",
+      "path": "/films/the-hunger-games-sunrise-on-the-reaping-1300968",
+      "status": 200,
+      "ms": 27.123749999999973,
+      "htmlBytes": 180888,
+      "gzipBytes": 16600,
+      "reactDataShare": 0.5474326655167838,
+      "elements": 908
+    },
+    {
+      "label": "film busiest film-day",
+      "path": "/films/the-hunger-games-sunrise-on-the-reaping-1300968?date=2026-12-05",
+      "status": 200,
+      "ms": 26.67854099999977,
+      "htmlBytes": 242630,
+      "gzipBytes": 18877,
+      "reactDataShare": 0.5656019453488851,
+      "elements": 1181
+    },
+    {
+      "label": "film page (small)",
+      "path": "/films/aakasamlo-oka-tara-1322273",
+      "status": 200,
+      "ms": 17.383624999999938,
+      "htmlBytes": 56689,
+      "gzipBytes": 9559,
+      "reactDataShare": 0.6096244421316305,
+      "elements": 267
+    },
+    {
+      "label": "cinema busiest tomorrow",
+      "path": "/cinemas/vue-westfield-stratford-city?date=2026-12-05",
+      "status": 200,
+      "ms": 21.58824999999979,
+      "htmlBytes": 285428,
+      "gzipBytes": 17161,
+      "reactDataShare": 0.6095442633518786,
+      "elements": 1293
+    }
+  ],
+  "javascript": {
+    "files": 9,
+    "gzipBytes": 187218
+  }
+}

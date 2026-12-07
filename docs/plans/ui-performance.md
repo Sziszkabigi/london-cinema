@@ -634,6 +634,42 @@ Refined 2026-12-03 (product review), before implementation:
   keep the search.
 - **Accept:** the /films target is met; every film is reachable through the
   pages.
+- **Done (2026-12-04):**
+  - **48 films per page**, server-side: one query gives every matching
+    film's summary and cinema count (the total and the order); the next
+    screening is loaded for the page's films only
+    (`getFilmsListPage`, `src/queries/films.ts`).
+  - **Order:** title (en-GB, ignoring case, accents and a leading "The",
+    "A" or "An", numbers in numeric order), then the full title, then film
+    id (`rankFilmsList`). Identical titles keep a fixed order.
+  - **Window:** screenings from now (today's started ones don't count) to
+    London midnight after today + 6, in GMT and BST; stale venues hidden.
+  - **Search:** title only, case-insensitive (not accent-insensitive:
+    "Future enhancements"). Page links keep it; a new search and "Clear
+    search" start at page 1.
+  - **URLs:** `/films`, `/films?q=…`, `/films?page=N`, `/films?q=…&page=N`.
+    Anything else redirects to the canonical URL (UTMs kept); a page past
+    the last one redirects to page 1 of the same search. Searches and
+    pages 2+ are `noindex, follow` (pre-launch review item in
+    `docs/deployment-checklist.md`).
+  - **Unchanged:** the cards (and their links to `/films/<slug>`, which
+    default to today), the grid, the search form and the existing
+    `Pagination` component. The empty state now says "next 7 days"
+    (Stage 6 wording).
+  - **Measured** (`before-stage9.json`, `after-stage9.json`; 165 films,
+    4 pages): /films **703 KB → 218 KB (−69%), 33 KB → 14 KB gzip,
+    3,981 → 1,217 elements, 43 → 28 ms**: target met. Page 2: 221 KB,
+    1,227 elements; the last page (17 films): 107 KB. Every other page
+    and the JavaScript (187 KB gzip) unchanged.
+  - **Reachability:** 12,087 of 12,087 booking links (100%); a new check,
+    `Films list: 4 pages; 164 of 164 films in the window linked (100%)`
+    (films with a screening at least an hour ahead).
+  - **Tests:** 465 unit (ranking, pages, URLs and redirects), 103 database
+    (`src/queries/films.db.test.ts`: pages, order, search, the window in
+    GMT and BST, started, stale and seed screenings, ties), 161 browser
+    (`e2e/films-list.spec.ts`, with 30 Films list fixture films two days
+    ahead), green at real time, pinned to 23:20 and 06:05 London, and on
+    Linux (`e2e/ci-local.sh --retries=0`).
 
 ### Stage 10: Leaner markup
 
@@ -681,10 +717,21 @@ Recorded for later; none of these is part of a stage.
 - **A calendar or "Coming soon"** for screenings beyond the seven-day
   window, if users ask for it (Stage 6 describes how a calendar would be
   added).
+- **Accent-insensitive search** (recorded in Stage 9). Searches ignore
+  case but not accents: "amelie" doesn't find "Amélie", on the Films list
+  or on What's on. PostgreSQL needs the `unaccent` extension (a migration)
+  and an accent-free form of the title to search, ideally indexed (e.g. a
+  generated column, or an expression index with an immutable wrapper
+  around `unaccent`). Sorting already ignores accents (in TypeScript).
+  Could be combined with typo-tolerant search (`pg_trgm`,
+  `docs/known-limitations.md`).
 
 ## Search engines
 
-- Filtered, dated and paginated pages keep `robots: noindex, follow`.
+- Filtered, dated and paginated pages keep `robots: noindex, follow`. That
+  includes the Films list's searches and pages 2 and later (Stage 9); only
+  `/films` itself is indexable. Whether later pages should be indexable is
+  a pre-launch review item (`docs/deployment-checklist.md`, section 2).
 - `/films/<slug>` and `/cinemas/<slug>` stay canonical (a `rel=canonical`
   link on parameterised versions). The tags need absolute URLs, so they are
   added at deployment: a mandatory item of `docs/deployment-checklist.md`.

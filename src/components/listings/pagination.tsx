@@ -2,11 +2,12 @@ import Link from "next/link";
 import { pageNumbers, pagePosition } from "@/domain/whats-on-page";
 
 /**
- * Page links (What's on, Stage 7; film pages, Stage 8): "Showing 21–40 of
- * 71 films", previous,
+ * Page links (What's on, Stage 7; film pages, Stage 8; the Films list,
+ * Stage 9): "Showing 21–40 of 71 films", previous,
  * the page numbers and next. Plain links that keep the date and every
- * filter (`hrefForPage`, from `pageHref`), so they work without JavaScript
- * and are crawlable. Nothing is rendered when there's only one page.
+ * filter (`hrefForPage`, from `pageHref`; on the Films list, the search,
+ * from `filmsListHref`), so they work without JavaScript and are
+ * crawlable. Nothing is rendered when there's only one page.
  */
 export function Pagination({
   page,

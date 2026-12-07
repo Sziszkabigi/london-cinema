@@ -27,9 +27,15 @@ writing SQL.
     ranked by screenings, then name, then id; counts for the whole day;
     how many days of the window (to `until`) have matching screenings.
     Only the page's showtimes are loaded.
-- `films.ts`: `listFilmsShowing({ q }, now, until?)`: films with upcoming
-  screenings before `until` (the window's end), with their cinema count (`GROUP BY` and `COUNT(DISTINCT)`) and
-  their next screening (`DISTINCT ON`). The two queries run in parallel.
+- `films.ts`:
+  - `getFilmsListPage({ q, page }, now, until)`: one page of the Films list
+    (Stage 9): 48 films with screenings from `now` to `until` (the end of
+    the seven-day window), title search only. One row per matching film
+    (summary and cinema count) gives the total and the order (ranked in
+    TypeScript, `rankFilmsList`); the next screening (`DISTINCT ON`,
+    earliest, then the first stored) is loaded for the page's films only.
+    Search is case-insensitive but not accent-insensitive (that needs the
+    `unaccent` extension).
 - `whats-on.ts` (dates):
   - `getNextScreeningDate(filters, now, until)`: the first later London
     date with a visible screening matching the filters (time of day on any

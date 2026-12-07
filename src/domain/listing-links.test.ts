@@ -8,9 +8,11 @@ import {
   emptyStateActions,
   filmHref,
   filmPageFilters,
+  filmsListHref,
   filterChips,
   hiddenCinemasHref,
   pageHref,
+  parseFilmsList,
   requestedHref,
   whatsOnHref,
   withSearch,
@@ -322,5 +324,67 @@ describe("hiddenCinemasHref (Show all cinemas)", () => {
   it("parses back to the same filters", () => {
     const href = hiddenCinemasHref("dune", full, today);
     expect(parse(href)).toEqual({ ...full, page: undefined });
+  });
+});
+
+describe("Films list URLs (Stage 9)", () => {
+  /** Where /films with these parameters ends up (null: already there). */
+  const redirectFor = (raw: Record<string, string | string[]>) =>
+    canonicalRedirect("/films", raw, filmsListHref(parseFilmsList(raw)));
+
+  it("builds canonical URLs: q, then page; never page 1", () => {
+    expect(filmsListHref({})).toBe("/films");
+    expect(filmsListHref({ q: "dune" })).toBe("/films?q=dune");
+    expect(filmsListHref({ page: 2 })).toBe("/films?page=2");
+    expect(filmsListHref({ q: "the end", page: 3 })).toBe(
+      "/films?q=the+end&page=3",
+    );
+    expect(filmsListHref({ q: "dune", page: 1 })).toBe("/films?q=dune");
+    // Search text is encoded.
+    expect(filmsListHref({ q: "100% & co" })).toBe("/films?q=100%25+%26+co");
+  });
+
+  it("parses untrusted parameters, dropping invalid values", () => {
+    expect(parseFilmsList({})).toEqual({});
+    expect(parseFilmsList({ q: "  dune   part  ", page: "2" })).toEqual({
+      q: "dune part",
+      page: 2,
+    });
+    for (const page of ["1", "0", "-3", "2.5", "abc", "", "99999999"]) {
+      expect(parseFilmsList({ page })).toEqual({});
+    }
+    expect(parseFilmsList({ q: "   " })).toEqual({});
+    // Repeated parameters: the first value.
+    expect(parseFilmsList({ q: ["alien", "dune"], page: ["3", "2"] })).toEqual({
+      q: "alien",
+      page: 3,
+    });
+    // Search text is capped at 100 characters.
+    expect(parseFilmsList({ q: "x".repeat(150) }).q).toHaveLength(100);
+    // Other parameters aren't Films list selections.
+    expect(parseFilmsList({ date: tomorrow, area: "central" })).toEqual({});
+  });
+
+  it("canonical URLs stay; everything else redirects (keeping UTMs)", () => {
+    expect(redirectFor({})).toBe(null);
+    expect(redirectFor({ q: "dune" })).toBe(null);
+    expect(redirectFor({ page: "2" })).toBe(null);
+    expect(redirectFor({ q: "the end", page: "2" })).toBe(null);
+    expect(redirectFor({ q: "dune", utm_source: "x" })).toBe(null);
+
+    expect(redirectFor({ page: "1" })).toBe("/films");
+    expect(redirectFor({ page: "abc" })).toBe("/films");
+    expect(redirectFor({ q: "" })).toBe("/films");
+    expect(redirectFor({ q: "  " })).toBe("/films");
+    expect(redirectFor({ q: "  dune " })).toBe("/films?q=dune");
+    expect(redirectFor({ page: "2", q: "dune" })).toBe("/films?q=dune&page=2");
+    expect(redirectFor({ q: ["dune", "alien"] })).toBe("/films?q=dune");
+    expect(redirectFor({ date: tomorrow })).toBe("/films");
+    expect(redirectFor({ utm_source: "x", page: "1" })).toBe(
+      "/films?utm_source=x",
+    );
+    expect(redirectFor({ utm_medium: "m", q: "dune", utm_source: "s" })).toBe(
+      "/films?q=dune&utm_source=s&utm_medium=m",
+    );
   });
 });

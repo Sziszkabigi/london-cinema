@@ -5,7 +5,7 @@ import { londonDateOf } from "@/domain/london-time";
 import { resetDatabase } from "@/test/db";
 import { hasFreshListings } from "./cinemas";
 import { getFilmDay } from "./film";
-import { listFilmsShowing } from "./films";
+import { getFilmsListPage } from "./films";
 import {
   getListingFilterOptions,
   getNextScreeningDate,
@@ -99,7 +99,9 @@ describe("the staleness rule in every public query", () => {
     ).toEqual(["fresh", "seed"]);
 
     // Films list (and its counts)
-    const filmsShowing = (await listFilmsShowing({}, NOW))
+    const filmsShowing = (
+      await getFilmsListPage({}, NOW, new Date(NOW.getTime() + 7 * DAY))
+    ).films
       .map((f) => f.film.slug)
       .sort();
     expect(filmsShowing).toEqual(["film-fresh", "film-seed"]);

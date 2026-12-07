@@ -20,6 +20,13 @@
  * and the limit film, that day has more than 20 films: What's on has a
  * second page (Stage 7).
  *
+ * **Films list fixture:** 30 more test films, "Films List Test Film NN",
+ * each with one 18:NN screening at the last test cinema two days ahead
+ * (`FILMS_LIST_FIXTURE`), so the Films list (48 per page, Stage 9) always
+ * has a second page: at least 54 films in the window, even late in the
+ * evening when weekday-only seed films may have dropped out. Other tests
+ * don't look at that day without filters, or at that cinema on that day.
+ *
  * Rows are marked like seed data (`origin` and `source` = "seed"), which
  * the e2e database's guard requires and which exempts them from the
  * freshness rule. Slugs start with `e2e-` so they're easy to recognise.
@@ -49,6 +56,17 @@ export const PAGING_FIXTURE = {
     { slug: "e2e-twin-a", title: "Twin Test Film" },
     { slug: "e2e-twin-b", title: "Twin Test Film" },
   ],
+} as const;
+
+/** Extra films two days ahead, for the Films list's pages (Stage 9). */
+export const FILMS_LIST_FIXTURE = {
+  dayOffset: 2,
+  /** The last test cinema (Test Cinema 21). */
+  cinema: LIMIT_FIXTURE.cinemas[20],
+  films: Array.from({ length: 30 }, (_, i) => {
+    const n = String(i + 1).padStart(2, "0");
+    return { slug: `e2e-films-list-${n}`, title: `Films List Test Film ${n}` };
+  }),
 } as const;
 
 /** One screening far ahead, outside the browsing window. */
@@ -122,5 +140,32 @@ export async function addLimitFixture(sql: Sql, today: string) {
   });
   console.log(
     `✓ e2e fixture: ${LIMIT_FIXTURE.cinemas.length} test cinemas (${LIMIT_FIXTURE.area}) on ${date}, ${PAGING_FIXTURE.films.length} paging films, one screening on ${farFixtureDate(today)}`,
+  );
+}
+
+/** The Films list fixture (needs the limit fixture's cinemas). */
+export async function addFilmsListFixture(sql: Sql, today: string) {
+  const date = addDays(today, FILMS_LIST_FIXTURE.dayOffset);
+  const { cinema, films } = FILMS_LIST_FIXTURE;
+  await sql.begin(async (tx) => {
+    const [{ id: venueId }] = await tx<{ id: number }[]>`
+      select id from venues where slug = ${cinema.slug}`;
+    for (const [i, film] of films.entries()) {
+      const [{ id: filmId }] = await tx<{ id: number }[]>`
+        insert into films (slug, title, identity_key, kind, origin)
+        values (${film.slug}, ${film.title}, ${`title:${film.slug}`}, 'film', 'seed')
+        returning id`;
+      const time = `18:${String(i).padStart(2, "0")}`;
+      const ref = `${cinema.slug}/${film.slug}/${date}T${time}`;
+      await tx`
+        insert into screenings (venue_id, film_id, starts_at, source, source_ref, booking_url)
+        values (${venueId}, ${filmId},
+                ${londonLocalToUtc(date, time).toISOString()}::timestamptz,
+                'seed', ${ref},
+                ${`https://example.com/book?screening=${encodeURIComponent(ref)}`})`;
+    }
+  });
+  console.log(
+    `✓ e2e fixture: ${films.length} Films list films at ${cinema.name} on ${date}`,
   );
 }

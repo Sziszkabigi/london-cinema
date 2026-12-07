@@ -64,9 +64,10 @@ Reusable React UI components (screening lists, film cards, filters, ...).
     - Desktop: the seven days in one row.
     - No calendar, by product decision; the plan's Stage 6 describes how
       to add one.
-  - `Pagination`: page links for What's on and film pages ("Showing 21–40
-    of 71 films", "… of 66 cinemas", previous, numbers, next); plain links
-    that keep every filter.
+  - `Pagination`: page links for What's on, film pages and the Films list
+    ("Showing 21–40 of 71 films", "… of 66 cinemas", previous, numbers,
+    next); plain links that keep every filter (on the Films list, the
+    search).
   - `MoreCinemas` (client): "Show all cinemas (N more)" on a film card,
     only when cinemas are hidden. A link to the film page without
     JavaScript; with it, loads the rest in place from the read-only route,

@@ -13,7 +13,7 @@ import { resetDatabase } from "@/test/db";
 import { eq } from "drizzle-orm";
 import { browsingWindow, rangeEnd } from "@/domain/date-range";
 import { getFilmDay } from "./film";
-import { listFilmsShowing } from "./films";
+import { getFilmsListPage } from "./films";
 import {
   getListingFilterOptions,
   getNextScreeningDate,
@@ -729,13 +729,15 @@ describe("next screenings within the browsing window (London dates)", () => {
 describe("the films list stops at the window's end", () => {
   test("screenings beyond the window are stored but not listed", async () => {
     const end = rangeEnd(browsingWindow(TODAY));
-    const titles = async (until?: Date) =>
-      (await listFilmsShowing({}, NOW, until)).map((f) => f.film.slug).sort();
+    const titles = async (until: Date) =>
+      (await getFilmsListPage({}, NOW, until)).films
+        .map((f) => f.film.slug)
+        .sort();
     expect(await titles(end)).toEqual(["alien", "dune", "paddington"]);
     // With a window that has passed the January screenings, only July
     // remains, outside it.
     expect(
-      (await listFilmsShowing({}, new Date("2027-06-30T12:00:00Z"), end))
+      (await getFilmsListPage({}, new Date("2027-06-30T12:00:00Z"), end)).films
         .length,
     ).toBe(0);
   });

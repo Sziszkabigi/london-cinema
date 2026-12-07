@@ -8,7 +8,9 @@
  *   pnpm measure --compare docs/plans/measurements/baseline.json
  *   pnpm measure --reachability               crawl the site and check that
  *                                             every screening's booking link
- *                                             in the 7-day window is reachable
+ *                                             in the 7-day window is reachable,
+ *                                             and every film in the window is
+ *                                             linked from the Films list's pages
  *   --base http://localhost:3001              the server to measure (default)
  *   --runs 3                                  timed requests per page (median)
  *
@@ -119,6 +121,11 @@ async function pagesToMeasure(): Promise<{ label: string; path: string }[]> {
     select f.slug from screenings s join films f on f.id = s.film_id
     where s.starts_at >= now() and ${VISIBLE} and ${IN_WINDOW}
     group by 1 having count(*) between 20 and 40 order by 1 limit 1`);
+  // The Films list (48 per page, Stage 9): how many pages it has now.
+  const [{ films: filmsInWindow }] = await rows<{ films: number }>(sql`
+    select count(distinct s.film_id)::int as films from screenings s
+    where s.starts_at >= now() and ${VISIBLE} and ${IN_WINDOW}`);
+  const filmsListPages = Math.max(1, Math.ceil(filmsInWindow / 48));
   const [busiestCinema] = await rows<{ slug: string }>(sql`
     select v.slug from screenings s join venues v on v.id = s.venue_id
     where (s.starts_at at time zone 'Europe/London')::date = ${tomorrow}::date and ${VISIBLE}
@@ -130,6 +137,13 @@ async function pagesToMeasure(): Promise<{ label: string; path: string }[]> {
     { label: "films list", path: "/films" },
     { label: "cinemas list", path: "/cinemas" },
   ];
+  if (filmsListPages >= 2)
+    pages.push({ label: "films list page 2", path: "/films?page=2" });
+  if (filmsListPages >= 3)
+    pages.push({
+      label: "films list last page",
+      path: `/films?page=${filmsListPages}`,
+    });
   if (busiestDay)
     pages.push({
       label: "whats-on busiest day",
@@ -298,6 +312,53 @@ async function reachability(base: string) {
   return missing.length === 0 && failures.length === 0;
 }
 
+/**
+ * Crawls only the Films list's own pages (`/films`, then its page links)
+ * and checks that every film with a visible screening in the seven-day
+ * window is linked from one of them (Stage 9: "every film is reachable
+ * through the pages").
+ */
+async function filmsListReachability(base: string) {
+  const expected = new Set(
+    (
+      await rows<{ slug: string }>(sql`
+        select distinct f.slug from screenings s join films f on f.id = s.film_id
+        -- not dropping out during the crawl
+        where s.starts_at >= now() + interval '1 hour' and ${VISIBLE}
+          and ${IN_WINDOW}`)
+    ).map((r) => r.slug),
+  );
+  const queue = ["/films"];
+  const seen = new Set(queue);
+  const linked = new Set<string>();
+  const failures: string[] = [];
+  for (let path = queue.shift(); path !== undefined; path = queue.shift()) {
+    const response = await fetch(new URL(path, base));
+    if (response.status !== 200) {
+      failures.push(`${response.status} ${path}`);
+      continue;
+    }
+    for (const href of extractHrefs(await response.text())) {
+      const film = href.match(/^\/films\/([a-z0-9-]+)$/);
+      if (film) linked.add(film[1]);
+      const next = crawlablePath(href, base, ["page"]);
+      if (next?.startsWith("/films?page=") && !seen.has(next)) {
+        seen.add(next);
+        queue.push(next);
+      }
+    }
+  }
+  const missing = [...expected].filter((slug) => !linked.has(slug));
+  console.log(
+    `Films list: ${seen.size} pages; ${expected.size - missing.length} of ${expected.size} films in the window linked ` +
+      `(${expected.size ? ((100 * (expected.size - missing.length)) / expected.size).toFixed(2) : "100.00"}%)` +
+      (failures.length ? `; non-200: ${failures.join(", ")}` : ""),
+  );
+  if (missing.length)
+    console.log(`  missing, e.g.: ${missing.slice(0, 5).join("  ")}`);
+  return missing.length === 0 && failures.length === 0;
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   const previous = args.compare
@@ -321,8 +382,11 @@ async function main() {
     await writeFile(args.json, JSON.stringify(report, null, 2) + "\n");
     console.log(`\nSaved ${args.json}`);
   }
-  if (args.reachability && !(await reachability(args.base)))
-    process.exitCode = 1;
+  if (args.reachability) {
+    const screeningsOk = await reachability(args.base);
+    const filmsOk = await filmsListReachability(args.base);
+    if (!screeningsOk || !filmsOk) process.exitCode = 1;
+  }
 }
 
 main()

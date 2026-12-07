@@ -12,7 +12,9 @@ Browser tests with Playwright and axe: `pnpm test:e2e`.
   screening each, three days ahead, for the 20-cinema limit (the seed has
   only 7 cinemas), plus one screening 300 days ahead, which is outside the seven-day browsing
   window and must never be offered (Stage 6), and 18 one-screening films
-  on the fixture day so What's on has a second page (Stage 7). Other tests use tomorrow and the seed's
+  on the fixture day so What's on has a second page (Stage 7), and 30
+  one-screening films two days ahead at the last test cinema so the Films
+  list always has a second page (Stage 9). Other tests use tomorrow and the seed's
   Central cinemas, so they never see the fixture in results or filter
   lists. Your app database
   (with real cinema data) and your `pnpm dev` server are never touched.
@@ -54,6 +56,13 @@ Specs:
   six cinemas per card, "Show all cinemas" in place (focus, announcement,
   keyboard) and as a link without JavaScript, selected cinemas all shown,
   mobile, axe.
+- `films-list.spec.ts`: the Films list, 48 per page (Stage 9): every film
+  exactly once across the pages in title order, a search with its own
+  pages, identical titles in a fixed order, new searches and Clear search,
+  title-only search and its empty state, canonical URLs and redirects
+  (UTMs kept), `robots`, no JavaScript, keyboard, no overflow at four
+  widths, axe. Totals for the unfiltered list are read from the page (they
+  depend on the weekday and time), never assumed.
 - `dates.spec.ts`: the seven-day browsing window (Stage 6): today by
   default, exactly seven days, filters kept, boundaries (today + 6 yes,
   today + 7 no), empty days suggesting only dates in the window, a stored
