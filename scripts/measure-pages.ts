@@ -84,11 +84,20 @@ function parseArgs(argv: string[]): Args {
   return args;
 }
 
+/**
+ * "Now" for every query, from this process's clock rather than the
+ * database's, as the app's queries take `now` as a parameter. A run with a
+ * pinned clock (e2e/clock.mjs, e.g. to compare measurements on the same
+ * data) then agrees with the server it measures.
+ */
+const NOW_TEXT = `'${new Date().toISOString()}'::timestamptz`;
+const NOW = sql.raw(NOW_TEXT);
+
 /** Visible screenings: the same rule as src/queries/freshness.ts. */
 const VISIBLE = sql.raw(`(s.source = 'seed' or exists (
   select 1 from venue_sources vs
   where vs.venue_id = s.venue_id and vs.source = s.source
-    and vs.last_complete_sync_at >= now() - interval '3 days'))`);
+    and vs.last_complete_sync_at >= ${NOW_TEXT} - interval '3 days'))`);
 
 /**
  * Screenings in the seven-day browsing window (src/domain/date-range.ts):
@@ -96,7 +105,7 @@ const VISIBLE = sql.raw(`(s.source = 'seed' or exists (
  * worst cases and the reachability target are measured within it.
  */
 const IN_WINDOW = sql.raw(
-  `(s.starts_at < (((now() at time zone 'Europe/London')::date + ${BROWSING_DAYS})::timestamp at time zone 'Europe/London'))`,
+  `(s.starts_at < (((${NOW_TEXT} at time zone 'Europe/London')::date + ${BROWSING_DAYS})::timestamp at time zone 'Europe/London'))`,
 );
 
 async function rows<T>(query: ReturnType<typeof sql>): Promise<T[]> {
@@ -106,25 +115,25 @@ async function rows<T>(query: ReturnType<typeof sql>): Promise<T[]> {
 /** The pages to measure, including today's worst cases in the data. */
 async function pagesToMeasure(): Promise<{ label: string; path: string }[]> {
   const [{ tomorrow }] = await rows<{ tomorrow: string }>(
-    sql`select to_char((now() at time zone 'Europe/London')::date + 1, 'YYYY-MM-DD') as tomorrow`,
+    sql`select to_char((${NOW} at time zone 'Europe/London')::date + 1, 'YYYY-MM-DD') as tomorrow`,
   );
   const [busiestDay] = await rows<{ day: string }>(sql`
     select to_char((s.starts_at at time zone 'Europe/London')::date, 'YYYY-MM-DD') as day
-    from screenings s where s.starts_at >= now() and ${VISIBLE} and ${IN_WINDOW}
+    from screenings s where s.starts_at >= ${NOW} and ${VISIBLE} and ${IN_WINDOW}
     group by 1 order by count(*) desc, 1 limit 1`);
   const [busiestFilm] = await rows<{ slug: string; day: string }>(sql`
     select f.slug, to_char((s.starts_at at time zone 'Europe/London')::date, 'YYYY-MM-DD') as day
     from screenings s join films f on f.id = s.film_id
-    where s.starts_at >= now() and ${VISIBLE} and ${IN_WINDOW}
+    where s.starts_at >= ${NOW} and ${VISIBLE} and ${IN_WINDOW}
     group by 1, 2 order by count(*) desc, 1 limit 1`);
   const [smallFilm] = await rows<{ slug: string }>(sql`
     select f.slug from screenings s join films f on f.id = s.film_id
-    where s.starts_at >= now() and ${VISIBLE} and ${IN_WINDOW}
+    where s.starts_at >= ${NOW} and ${VISIBLE} and ${IN_WINDOW}
     group by 1 having count(*) between 20 and 40 order by 1 limit 1`);
   // The Films list (48 per page, Stage 9): how many pages it has now.
   const [{ films: filmsInWindow }] = await rows<{ films: number }>(sql`
     select count(distinct s.film_id)::int as films from screenings s
-    where s.starts_at >= now() and ${VISIBLE} and ${IN_WINDOW}`);
+    where s.starts_at >= ${NOW} and ${VISIBLE} and ${IN_WINDOW}`);
   const filmsListPages = Math.max(1, Math.ceil(filmsInWindow / 48));
   const [busiestCinema] = await rows<{ slug: string }>(sql`
     select v.slug from screenings s join venues v on v.id = s.venue_id
@@ -266,7 +275,7 @@ async function reachability(base: string) {
         select distinct s.booking_url as url from screenings s
         where s.booking_url is not null and not s.sold_out
           -- not starting during the crawl
-          and s.starts_at >= now() + interval '1 hour' and ${VISIBLE}
+          and s.starts_at >= ${NOW} + interval '1 hour' and ${VISIBLE}
           -- the browsing window: the UI offers nothing later
           and ${IN_WINDOW}`)
     ).map((r) => r.url),
@@ -324,7 +333,7 @@ async function filmsListReachability(base: string) {
       await rows<{ slug: string }>(sql`
         select distinct f.slug from screenings s join films f on f.id = s.film_id
         -- not dropping out during the crawl
-        where s.starts_at >= now() + interval '1 hour' and ${VISIBLE}
+        where s.starts_at >= ${NOW} + interval '1 hour' and ${VISIBLE}
           and ${IN_WINDOW}`)
     ).map((r) => r.slug),
   );

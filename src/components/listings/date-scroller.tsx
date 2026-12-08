@@ -3,7 +3,9 @@
 import { type ReactNode, useEffect, useRef } from "react";
 
 /**
- * The mobile date row: scrolls sideways and keeps the selected day in view.
+ * The date list. Below lg: a row that scrolls sideways and keeps the
+ * selected day in view. From lg up: the same list, not scrolling (the seven
+ * days fit), so the scroll below does nothing there.
  *
  * Whenever the selected date changes (including on first load, e.g. from a
  * shared link to a day next week), the row scrolls so the selected pill is
@@ -42,8 +44,12 @@ export function DateScroller({
     <ul
       ref={listRef}
       // `relative` makes the list the offsetParent of its items, so
-      // offsetLeft is measured from the list's start.
-      className="relative -mx-4 flex snap-x scroll-px-4 [scrollbar-width:none] gap-2 overflow-x-auto px-4 pb-1"
+      // offsetLeft is measured from the list's start. From lg up the
+      // list stops scrolling and sits within the page's margins; it's
+      // `static` there, as the old desktop list was (a positioned list is
+      // painted in a later phase, which shifted the pills' corner
+      // anti-aliasing slightly).
+      className="relative -mx-4 flex snap-x scroll-px-4 [scrollbar-width:none] gap-2 overflow-x-auto px-4 pb-1 lg:static lg:mx-0 lg:overflow-visible lg:px-0 lg:pb-0"
     >
       {children}
     </ul>

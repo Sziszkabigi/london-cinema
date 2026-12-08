@@ -1,0 +1,120 @@
+{
+  "measuredAt": "2026-12-04T17:19:03.609Z",
+  "base": "http://localhost:3001",
+  "pages": [
+    {
+      "label": "whats-on today",
+      "path": "/",
+      "status": 200,
+      "ms": 51.727499999999964,
+      "htmlBytes": 446795,
+      "gzipBytes": 33431,
+      "reactDataShare": 0.6176232947996285,
+      "elements": 2600
+    },
+    {
+      "label": "whats-on tomorrow",
+      "path": "/?date=2026-12-05",
+      "status": 200,
+      "ms": 67.60854199999994,
+      "htmlBytes": 727522,
+      "gzipBytes": 46465,
+      "reactDataShare": 0.6193187285058046,
+      "elements": 3894
+    },
+    {
+      "label": "films list",
+      "path": "/films",
+      "status": 200,
+      "ms": 30.786916999999903,
+      "htmlBytes": 155277,
+      "gzipBytes": 13212,
+      "reactDataShare": 0.6567489067923775,
+      "elements": 1121
+    },
+    {
+      "label": "cinemas list",
+      "path": "/cinemas",
+      "status": 200,
+      "ms": 8.184749999999894,
+      "htmlBytes": 87102,
+      "gzipBytes": 11634,
+      "reactDataShare": 0.65745907097426,
+      "elements": 616
+    },
+    {
+      "label": "films list page 2",
+      "path": "/films?page=2",
+      "status": 200,
+      "ms": 29.032208000000082,
+      "htmlBytes": 157349,
+      "gzipBytes": 13603,
+      "reactDataShare": 0.6561528830815575,
+      "elements": 1131
+    },
+    {
+      "label": "films list last page",
+      "path": "/films?page=4",
+      "status": 200,
+      "ms": 24.160249999999905,
+      "htmlBytes": 78236,
+      "gzipBytes": 8530,
+      "reactDataShare": 0.6534076384273224,
+      "elements": 538
+    },
+    {
+      "label": "whats-on busiest day",
+      "path": "/?date=2026-12-05",
+      "status": 200,
+      "ms": 62.73170899999991,
+      "htmlBytes": 727522,
+      "gzipBytes": 46465,
+      "reactDataShare": 0.6193187285058046,
+      "elements": 3894
+    },
+    {
+      "label": "film page (default)",
+      "path": "/films/the-hunger-games-sunrise-on-the-reaping-1300968",
+      "status": 200,
+      "ms": 23.56162499999982,
+      "htmlBytes": 154413,
+      "gzipBytes": 15567,
+      "reactDataShare": 0.5931624927952958,
+      "elements": 869
+    },
+    {
+      "label": "film busiest film-day",
+      "path": "/films/the-hunger-games-sunrise-on-the-reaping-1300968?date=2026-12-05",
+      "status": 200,
+      "ms": 25.585083000000168,
+      "htmlBytes": 210985,
+      "gzipBytes": 17653,
+      "reactDataShare": 0.6016731047230846,
+      "elements": 1142
+    },
+    {
+      "label": "film page (small)",
+      "path": "/films/aakasamlo-oka-tara-1322273",
+      "status": 200,
+      "ms": 16.030708000000004,
+      "htmlBytes": 48252,
+      "gzipBytes": 8857,
+      "reactDataShare": 0.6598690209732239,
+      "elements": 228
+    },
+    {
+      "label": "cinema busiest tomorrow",
+      "path": "/cinemas/vue-westfield-stratford-city?date=2026-12-05",
+      "status": 200,
+      "ms": 18.707208000000264,
+      "htmlBytes": 219166,
+      "gzipBytes": 15952,
+      "reactDataShare": 0.6412080340928794,
+      "elements": 1184
+    }
+  ],
+  "javascript": {
+    "files": 9,
+    "gzipBytes": 187141
+  }
+}

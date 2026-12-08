@@ -148,11 +148,9 @@ test("date pills: the name starts with exactly the visible text (WCAG 2.5.3)", a
   const pills = page
     .getByRole("navigation", { name: "Choose a date" })
     .getByRole("link");
-  const count = await pills.count();
-  expect(count).toBeGreaterThan(0);
-  for (let i = 0; i < Math.min(count, 14); i++) {
+  await expect(pills).toHaveCount(7);
+  for (let i = 0; i < 7; i++) {
     const pill = pills.nth(i);
-    if (!(await pill.isVisible())) continue; // the other layout's copy
     const visible = await visibleText(pill);
     const name = await nameFromContent(pill);
     expect(name.startsWith(visible), `"${visible}" vs "${name}"`).toBe(true);

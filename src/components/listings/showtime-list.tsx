@@ -27,7 +27,7 @@ export function ShowtimeList({
       aria-label={`Showtimes for ${filmTitle} at ${venueName}`}
     >
       {showtimes.map((showtime) => (
-        <li key={showtime.id} className="showtime-item">
+        <li key={showtime.id}>
           <ShowtimeButton
             showtime={showtime}
             filmTitle={filmTitle}

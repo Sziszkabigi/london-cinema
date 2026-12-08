@@ -10,13 +10,13 @@ import { DateScroller } from "./date-scroller";
  * decides where each day links to, keeping the page's selections
  * (src/domain/listing-links.ts).
  *
+ * One list of seven links at every size (Stage 10; it used to be two, one
+ * hidden by CSS):
  * - Phones and tablets: a sideways-scrolling row that keeps the selected
- *   day in view.
- * - Desktop (lg and up): the seven days in one row.
+ *   day in view (`DateScroller`).
+ * - Desktop (lg and up): the same list, no longer scrolling, the seven days
+ *   in one row.
  * - Without JavaScript: the same links; nothing else is needed.
- *
- * Both layouts are rendered, and CSS shows one. `display: none` content is
- * also hidden from screen readers, so nothing is announced twice.
  *
  * A calendar for later dates would be added here if users ask for one:
  * a wider `range`, plus a "More dates" control (see the plan, Stage 6).
@@ -32,36 +32,19 @@ export function DateSelector({
   range: DateRange;
   hrefForDate: (date: string) => string;
 }) {
-  const pills = datesIn(range).map((date) => ({
-    date,
-    pill: (
-      <DatePill
-        day={dayOption(date, today)}
-        href={hrefForDate(date)}
-        isSelected={date === selectedDate}
-      />
-    ),
-  }));
-
   return (
     <nav aria-label="Choose a date">
-      {/* Phones and tablets (below lg): a swipeable row. */}
-      <div className="lg:hidden">
-        <DateScroller selectedDate={selectedDate}>
-          {pills.map(({ date, pill }) => (
-            <li key={date} className="snap-start">
-              {pill}
-            </li>
-          ))}
-        </DateScroller>
-      </div>
-
-      {/* Desktop */}
-      <ul className="hidden items-stretch gap-2 lg:flex">
-        {pills.map(({ date, pill }) => (
-          <li key={date}>{pill}</li>
+      <DateScroller selectedDate={selectedDate}>
+        {datesIn(range).map((date) => (
+          <li key={date} className="snap-start">
+            <DatePill
+              day={dayOption(date, today)}
+              href={hrefForDate(date)}
+              isSelected={date === selectedDate}
+            />
+          </li>
         ))}
-      </ul>
+      </DateScroller>
     </nav>
   );
 }

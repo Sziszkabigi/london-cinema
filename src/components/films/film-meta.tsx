@@ -1,7 +1,12 @@
+import { Fragment } from "react";
 import { formatRuntime } from "@/domain/display";
 import type { FilmSummary } from "@/domain/listings";
 
-/** "2024 · 2h 46m · [12A]": only the details we have are shown. */
+/**
+ * "2024 · 2h 46m · [12A]": only the details we have are shown. Styles:
+ * `.film-meta` and `.film-cert` in globals.css. The parts and separators
+ * sit directly in the row (its gap spaces them), with no wrapper each.
+ */
 export function FilmMeta({
   film,
 }: {
@@ -15,17 +20,17 @@ export function FilmMeta({
   if (parts.length === 0 && !film.certificate) return null;
 
   return (
-    <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted">
+    <p className="film-meta">
       {parts.map((part, i) => (
-        <span key={part} className="flex items-center gap-2">
+        <Fragment key={part}>
           {i > 0 && <span aria-hidden>·</span>}
           {part}
-        </span>
+        </Fragment>
       ))}
       {film.certificate && (
         <span
           title={`BBFC certificate ${film.certificate}`}
-          className="rounded border border-line px-1.5 text-xs leading-5 font-medium text-foreground/80"
+          className="film-cert"
         >
           <span className="sr-only">Certificate </span>
           {film.certificate}

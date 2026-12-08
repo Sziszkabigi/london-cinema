@@ -42,7 +42,7 @@ export function ShowtimeButton({
 
   // The reserved second line: badges, or the reason it can't be booked.
   // A bookable time without badges gets an empty line from CSS instead
-  // (`.showtime-bookable::after` in globals.css): one element fewer.
+  // (`a.showtime::after` in globals.css): one element fewer.
   const badgeLine = isBookable ? (
     badges.length > 0 && (
       <span className="showtime-badges">
@@ -70,7 +70,7 @@ export function ShowtimeButton({
       href={showtime.bookingUrl ?? undefined}
       target="_blank"
       rel="noopener noreferrer"
-      className="showtime showtime-bookable"
+      className="showtime"
     >
       {time} {badgeLine}
       <span className="sr-only">
@@ -91,7 +91,7 @@ export function ShowtimeButton({
     </span>
   );
 
-  // The list item (`.showtime-item`, in ShowtimeList) stacks the button and
+  // The list item (`.showtimes > li`, in ShowtimeList) stacks the button and
   // its note; no wrapper element of its own.
   return (
     <>

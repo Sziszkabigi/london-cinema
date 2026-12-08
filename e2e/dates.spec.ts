@@ -28,7 +28,7 @@ const short = (date: string) => {
 
 const dateNav = (page: Page) =>
   page.getByRole("navigation", { name: "Choose a date" });
-/** The visible day links (desktop and mobile each render a set). */
+/** The visible day links. */
 const dayLinks = (page: Page) =>
   dateNav(page).getByRole("link").locator("visible=true");
 const selectedDay = (page: Page) =>
@@ -225,4 +225,98 @@ test.describe("without JavaScript", () => {
       );
     });
   }
+});
+
+/**
+ * Stage 10: one list of seven links at every size (it used to be two, one
+ * hidden by CSS). Counts what's in the page, not only what's visible, so a
+ * hidden second copy would fail.
+ */
+test.describe("one date list at every size", () => {
+  for (const [name, viewport] of [
+    ["phone", { width: 320, height: 800 }],
+    ["tablet", { width: 768, height: 900 }],
+    ["desktop", { width: 1280, height: 800 }],
+  ] as const) {
+    test(`${name}: exactly seven links, each read and tabbed to once`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await page.goto(`/?date=${tomorrow}&area=central`);
+      await expect(dateNav(page).locator("a")).toHaveCount(7);
+      await expect(dateNav(page).locator("ul")).toHaveCount(1);
+      // Screen readers: one list of seven items, one selected day.
+      await expect(dateNav(page).getByRole("list")).toHaveCount(1);
+      await expect(dateNav(page).getByRole("listitem")).toHaveCount(7);
+      await expect(dateNav(page).locator('[aria-current="date"]')).toHaveCount(
+        1,
+      );
+      // Keyboard: Tab visits the seven days in order, then leaves the row.
+      await dayLinks(page).first().focus();
+      for (let i = 1; i < 7; i++) {
+        await page.keyboard.press("Tab");
+        await expect(dayLinks(page).nth(i)).toBeFocused();
+      }
+      await page.keyboard.press("Tab");
+      await expect(dateNav(page).locator(":focus")).toHaveCount(0);
+    });
+  }
+
+  test("phone: the row scrolls sideways, keeps the selected day in view after a change, and the page doesn't scroll sideways", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto(`/?date=${lastDay}`);
+    const list = dateNav(page).locator("ul");
+    const sizes = () =>
+      list.evaluate((ul) => ({
+        scrollWidth: ul.scrollWidth,
+        clientWidth: ul.clientWidth,
+        scrollLeft: ul.scrollLeft,
+        pageWidth: document.documentElement.scrollWidth,
+      }));
+    const atLast = await sizes();
+    expect(atLast.scrollWidth).toBeGreaterThan(atLast.clientWidth);
+    expect(atLast.scrollLeft).toBeGreaterThan(0);
+    expect(atLast.pageWidth).toBeLessThanOrEqual(320);
+    await expect(selectedDay(page)).toBeInViewport();
+    // A change (client-side, with JavaScript) scrolls the new day into view.
+    await dayLinks(page).first().click();
+    await expect(page).toHaveURL("/");
+    await expect(selectedDay(page)).toContainText("Today");
+    await expect(selectedDay(page)).toBeInViewport();
+    await expect.poll(async () => (await sizes()).scrollLeft).toBe(0);
+  });
+
+  test("desktop: the seven days in one row, all in view, no scrolling", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`/?date=${lastDay}`);
+    const list = dateNav(page).locator("ul");
+    expect(
+      await list.evaluate((ul) => ({
+        scrolls: ul.scrollWidth > ul.clientWidth,
+        overflow: getComputedStyle(ul).overflowX,
+      })),
+    ).toEqual({ scrolls: false, overflow: "visible" });
+    const tops = await dayLinks(page).evaluateAll((as) =>
+      as.map((a) => Math.round(a.getBoundingClientRect().top)),
+    );
+    expect(new Set(tops).size).toBe(1);
+    for (let i = 0; i < 7; i++)
+      await expect(dayLinks(page).nth(i)).toBeInViewport({ ratio: 1 });
+  });
+
+  test.describe("without JavaScript", () => {
+    test.use({ javaScriptEnabled: false });
+    for (const width of [320, 1280]) {
+      test(`${width}px: the same seven links`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto(`/?date=${tomorrow}`);
+        await expect(dateNav(page).locator("a")).toHaveCount(7);
+        await expect(dayLinks(page)).toHaveCount(7);
+      });
+    }
+  });
 });

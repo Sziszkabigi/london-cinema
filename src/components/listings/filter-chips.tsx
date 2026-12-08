@@ -20,11 +20,7 @@ export function FilterChipList({
     <ul aria-label={label} className="flex flex-wrap gap-2">
       {chips.map((chip) => (
         <li key={chip.key}>
-          <Link
-            href={chip.href}
-            scroll={false}
-            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-gold/40 pr-2.5 pl-3 text-xs text-foreground transition-colors hover:border-gold hover:text-gold"
-          >
+          <Link href={chip.href} scroll={false} className="chip">
             <span className="sr-only">Remove </span>
             {chip.label}
             <CloseIcon />

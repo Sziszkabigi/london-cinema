@@ -28,10 +28,9 @@ export function Pagination({
 }) {
   if (pageCount <= 1) return null;
   const { first, last } = pagePosition(page, total, perPage);
-  const box =
-    "flex h-10 min-w-10 items-center justify-center rounded-md border px-3 text-sm transition-colors";
-  const idle = `${box} border-line text-muted hover:border-foreground/30 hover:text-foreground`;
 
+  // Links use `.page-link` (globals.css); the current page (`aria-current`)
+  // is gold.
   return (
     <nav
       aria-label="Pages"
@@ -43,7 +42,7 @@ export function Pagination({
       <ul className="flex flex-wrap items-center gap-2">
         {page > 1 && (
           <li>
-            <Link href={hrefForPage(page - 1)} className={idle}>
+            <Link href={hrefForPage(page - 1)} className="page-link">
               Previous<span className="sr-only"> page</span>
             </Link>
           </li>
@@ -58,7 +57,7 @@ export function Pagination({
               <Link
                 href={hrefForPage(n)}
                 aria-current={n === page ? "page" : undefined}
-                className={n === page ? `${box} border-gold text-gold` : idle}
+                className="page-link"
               >
                 <span className="sr-only">Page </span>
                 {n}
@@ -68,7 +67,7 @@ export function Pagination({
         )}
         {page < pageCount && (
           <li>
-            <Link href={hrefForPage(page + 1)} className={idle}>
+            <Link href={hrefForPage(page + 1)} className="page-link">
               Next<span className="sr-only"> page</span>
             </Link>
           </li>

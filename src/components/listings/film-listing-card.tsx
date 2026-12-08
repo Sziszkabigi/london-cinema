@@ -47,14 +47,11 @@ export function FilmListingCard({
   const filmHref = links.film(film.slug);
 
   return (
+    // `.film-card` and its parts: component styles in globals.css (20 to 40
+    // cards per page). On a cinema's page each card has few times, so a
+    // smaller poster column (`-compact`) keeps the cards compact.
     <article
-      className={`grid grid-cols-[3.5rem_1fr] gap-x-4 rounded-lg border border-line bg-surface p-4 sm:gap-x-6 sm:p-6 ${
-        // On a cinema's page each card has few times, so a smaller poster
-        // keeps the cards compact.
-        variant === "venue"
-          ? "sm:grid-cols-[4.5rem_1fr]"
-          : "sm:grid-cols-[6rem_1fr] lg:grid-cols-[7rem_1fr]"
-      }`}
+      className={`film-card ${variant === "venue" ? "film-card-compact" : "film-card-wide"}`}
     >
       {/* The poster duplicates the title link, so it's removed from the
           keyboard order (tabIndex -1) and hidden from screen readers
@@ -63,23 +60,21 @@ export function FilmListingCard({
         href={filmHref}
         tabIndex={-1}
         aria-hidden
-        className="self-start sm:row-span-2"
+        className="film-card-poster"
       >
         <FilmPoster film={film} />
       </Link>
 
-      <header className="min-w-0 space-y-1 self-center sm:self-start">
+      <header className="film-card-head">
         {/* h3: film cards sit under the day's h2 heading. */}
-        <h3 className="font-display text-xl leading-tight font-semibold sm:text-2xl">
-          <Link href={filmHref} className="transition-colors hover:text-gold">
-            {film.title}
-          </Link>
+        <h3 className="film-title sm:text-2xl">
+          <Link href={filmHref}>{film.title}</Link>
         </h3>
         <FilmMeta film={film} />
       </header>
 
       {variant === "venue" ? (
-        <div className="col-span-2 mt-4 min-w-0 space-y-4 sm:col-span-1 sm:col-start-2">
+        <div className="film-card-times">
           {venues.map(({ venue, showtimes }) => (
             <ShowtimeList
               key={venue.slug}
@@ -90,7 +85,7 @@ export function FilmListingCard({
           ))}
         </div>
       ) : (
-        <div className="col-span-2 mt-2 min-w-0 divide-y divide-line sm:col-span-1 sm:col-start-2">
+        <div className="film-card-cinemas">
           {venues.map(({ venue, showtimes }) => (
             <VenueShowtimes
               key={venue.slug}

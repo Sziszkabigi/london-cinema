@@ -22,11 +22,8 @@ export function DatePill({
       href={href}
       scroll={false}
       aria-current={isSelected ? "date" : undefined}
-      className={`flex min-w-[4.75rem] flex-col items-center rounded-md border px-3 py-2 transition-colors ${
-        isSelected
-          ? "border-gold text-gold"
-          : "border-line text-muted hover:border-foreground/30 hover:text-foreground"
-      }`}
+      // `.date-pill` in globals.css; gold when `aria-current`.
+      className="date-pill"
     >
       <span className="text-sm font-semibold">{day.label}</span>{" "}
       <span className="text-xs">{day.dayMonth}</span>

@@ -42,9 +42,10 @@
 }
 
 /*
- * Component styles for markup repeated hundreds of times per page (Stage 10
- * work done early in Stage 7): showtime buttons, their badges, and cinema
- * rows. Each class is exactly the utilities the markup used to carry, so
+ * Component styles for markup repeated many times per page (Stage 7, and
+ * Stage 10): showtime buttons, their badges, cinema rows, film cards,
+ * posters, date pills, page links, chips, the filters' checkbox rows and
+ * cinema cards. Each class is exactly the utilities the markup used to carry, so
  * the pixels don't change; the page just stops repeating long class lists
  * (in the HTML and again in React's data).
  */
@@ -53,15 +54,18 @@
   .showtimes {
     @apply flex flex-wrap items-start gap-2;
   }
-  .showtime-item {
+  /* Each item stacks a button and its note (no class of its own). */
+  .showtimes > li {
     @apply flex flex-col items-center gap-1;
   }
 
-  /* showtime-button.tsx: the time is the button's own text */
+  /* showtime-button.tsx: the time is the button's own text. A bookable
+     time is a link (`a.showtime`); one that can't be booked is a <span>
+     with `.showtime-unavailable`. */
   .showtime {
     @apply flex h-14 min-w-20 flex-col items-center justify-center gap-1 rounded-md border border-line px-3 text-center text-sm leading-none font-semibold tabular-nums;
   }
-  .showtime-bookable {
+  a.showtime {
     @apply bg-background text-foreground transition-colors hover:border-gold hover:text-gold;
   }
   .showtime-unavailable {
@@ -69,7 +73,7 @@
   }
   /* The reserved second line: badges, or (here) an empty line of the same
      height, so every button looks the same with or without badges. */
-  .showtime-bookable:not(:has(> .showtime-badges))::after {
+  a.showtime:not(:has(> .showtime-badges))::after {
     content: "";
     @apply h-4;
   }
@@ -107,6 +111,171 @@
   }
   .venue-note {
     @apply mt-1 text-xs text-foreground/80;
+  }
+
+  /* listings/film-listing-card.tsx: a film with its showtimes (What's on,
+     cinema pages). `-wide` (What's on) and `-compact` (a cinema's page)
+     set the poster column from sm up. */
+  .film-card {
+    @apply grid grid-cols-[3.5rem_1fr] gap-x-4 rounded-lg border border-line bg-surface p-4 sm:gap-x-6 sm:p-6;
+  }
+  .film-card-wide {
+    @apply sm:grid-cols-[6rem_1fr] lg:grid-cols-[7rem_1fr];
+  }
+  .film-card-compact {
+    @apply sm:grid-cols-[4.5rem_1fr];
+  }
+  .film-card-poster {
+    @apply self-start sm:row-span-2;
+  }
+  .film-card-head {
+    @apply min-w-0 space-y-1 self-center sm:self-start;
+  }
+  .film-card-cinemas {
+    @apply col-span-2 mt-2 min-w-0 divide-y divide-line sm:col-span-1 sm:col-start-2;
+  }
+  .film-card-times {
+    @apply col-span-2 mt-4 min-w-0 space-y-4 sm:col-span-1 sm:col-start-2;
+  }
+
+  /* films/film-showing-card.tsx: a film on the Films list */
+  .film-showing {
+    @apply flex h-full gap-4 rounded-lg border border-line bg-surface p-4 transition-colors hover:border-foreground/20 sm:gap-5;
+  }
+  .film-showing-poster {
+    @apply w-16 shrink-0 sm:w-20;
+  }
+  .film-showing-body {
+    @apply min-w-0 flex-1 space-y-2;
+  }
+
+  /* A film card's title (h3) and its link. Film listing cards add
+     `sm:text-2xl`. */
+  .film-title {
+    @apply font-display text-xl leading-tight font-semibold;
+  }
+  .film-title > a {
+    @apply transition-colors hover:text-gold;
+  }
+
+  /* films/film-meta.tsx: "2024 · 2h 46m · [12A]" */
+  .film-meta {
+    @apply flex flex-wrap items-center gap-x-2 text-sm text-muted;
+  }
+  .film-cert {
+    @apply rounded border border-line px-1.5 text-xs leading-5 font-medium text-foreground/80;
+  }
+
+  /* films/film-poster.tsx: the typographic placeholder. `-small` (cards):
+     the initial on phones, title and year from sm up; `-large` (film
+     page): title and year at every size. The gold rule is `::before`. */
+  .poster {
+    @apply flex aspect-[2/3] w-full flex-col items-center justify-center overflow-hidden rounded-md border border-line bg-background text-center;
+  }
+  .poster::before {
+    content: "";
+    @apply h-px bg-gold/60;
+  }
+  .poster-small {
+    @apply gap-2 p-2;
+  }
+  .poster-small::before {
+    @apply w-5 sm:w-6;
+  }
+  .poster-large {
+    @apply gap-3 p-4;
+  }
+  .poster-large::before {
+    @apply w-10;
+  }
+  .poster-initial {
+    @apply font-display text-2xl text-foreground/90 sm:hidden;
+  }
+  .poster-title {
+    @apply line-clamp-4 font-display leading-snug text-foreground/90;
+  }
+  .poster-small .poster-title {
+    @apply hidden text-sm sm:block;
+  }
+  .poster-large .poster-title {
+    @apply block text-lg sm:text-2xl;
+  }
+  .poster-year {
+    @apply tracking-widest text-muted;
+  }
+  .poster-small .poster-year {
+    @apply hidden text-[10px] sm:block;
+  }
+  .poster-large .poster-year {
+    @apply block text-xs;
+  }
+
+  /* listings/date-pill.tsx: one day link; the selected day
+     (`aria-current`) is gold. */
+  .date-pill {
+    @apply flex min-w-[4.75rem] flex-col items-center rounded-md border px-3 py-2 transition-colors;
+  }
+  .date-pill:not([aria-current]) {
+    @apply border-line text-muted hover:border-foreground/30 hover:text-foreground;
+  }
+  .date-pill[aria-current] {
+    @apply border-gold text-gold;
+  }
+
+  /* listings/pagination.tsx: previous, page numbers and next; the current
+     page (`aria-current`) is gold. */
+  .page-link {
+    @apply flex h-10 min-w-10 items-center justify-center rounded-md border px-3 text-sm transition-colors;
+  }
+  .page-link:not([aria-current]) {
+    @apply border-line text-muted hover:border-foreground/30 hover:text-foreground;
+  }
+  .page-link[aria-current] {
+    @apply border-gold text-gold;
+  }
+
+  /* listings/filter-chips.tsx: a removable selection */
+  .chip {
+    @apply inline-flex h-8 items-center gap-1.5 rounded-full border border-gold/40 pr-2.5 pl-3 text-xs text-foreground transition-colors hover:border-gold hover:text-gold;
+  }
+
+  /* listings/filter-bar.tsx: a checkbox row in the Area and Cinema
+     menus. A disabled row (the 20-cinema limit) is muted and has no
+     hover. */
+  .check-row {
+    @apply flex min-h-11 items-center gap-3 rounded px-2 text-sm md:min-h-9;
+  }
+  .check-row:not(:has(> :disabled)) {
+    @apply cursor-pointer hover:bg-background/60;
+  }
+  .check-row:has(> :disabled) {
+    @apply cursor-not-allowed text-muted;
+  }
+  .check-row > input {
+    @apply size-4 shrink-0 accent-gold;
+  }
+  .check-row > span {
+    @apply min-w-0 truncate;
+  }
+
+  /* cinemas/venue-card.tsx: a cinema on the Cinemas page */
+  .venue-card {
+    @apply h-full rounded-lg border border-line bg-surface p-5 transition-colors hover:border-foreground/20;
+  }
+  .venue-card-chain {
+    @apply text-xs font-medium tracking-wider text-gold uppercase;
+  }
+  .venue-card-name {
+    @apply mt-1 font-display text-xl leading-tight font-semibold;
+  }
+  .venue-card-name > a {
+    @apply transition-colors hover:text-gold;
+  }
+  .venue-card-area {
+    @apply mt-2 text-sm text-foreground/85;
+  }
+  .venue-card-address {
+    @apply text-sm text-muted;
   }
 }
 

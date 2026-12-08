@@ -671,7 +671,7 @@ Refined 2026-12-03 (product review), before implementation:
     ahead), green at real time, pinned to 23:20 and 06:05 London, and on
     Linux (`e2e/ci-local.sh --retries=0`).
 
-### Stage 10: Leaner markup
+### Stage 10: Leaner markup (Done 2026-12-08)
 
 - Move the long, repeated utility classes of showtime buttons and cards into
   a few component classes (Tailwind `@layer components`). The pixels stay
@@ -690,6 +690,93 @@ Refined 2026-12-03 (product review), before implementation:
   - film page and Films list markup (with Stages 8 and 9);
   - a review of Client Component props (what's serialised into React's
     data).
+- **Plan approved (2026-12-07), in two steps with a review after each.**
+  Targets unchanged; the What's on exceptions are reassessed in Stage 11
+  (user experience, compressed size and mobile performance first).
+  - Review findings: React's copy of the page is ~60% of every page and
+    stays; repeated class strings compress well, so savings are mostly
+    uncompressed bytes. Client Component props are already lean (the
+    filter options' fields are all used; "Show all cinemas" sends ~1.6 KB
+    per page): no change. Not done: shorter `rel` values, cryptic class
+    names, shorter screen-reader booking text, removing badge tooltips,
+    fewer films or cinemas per page.
+  - **Measured on the same data before and after:** a production build
+    with every clock pinned to 4 Dec 2026 17:19 London (`e2e/clock.mjs`;
+    the database is only read), so the comparison doesn't depend on fresh
+    listings. `scripts/measure-pages.ts` now takes "now" from its own
+    clock, not the database's, so a pinned run agrees with the server.
+    The baseline (`before-stage10.json`) reproduces `after-stage9.json`
+    exactly.
+- **Step A done (2026-12-07):**
+  - Component classes for film cards (`.film-card`, `.film-showing`),
+    titles, film details and posters; the poster's gold rule is a
+    `::before`, and film details lose a wrapper per part. Showtime list
+    items lose their class (`.showtimes > li`) and bookable times their
+    modifier (`a.showtime`).
+  - **Pixels:** 62 screenshots (What's on busiest day, Films list, a
+    film page, a cinema page, /cinemas, sold-out times on a film and a
+    cinema page, at 320, 375, 768 and 1,280 px; hover on a showtime, a
+    sold-out time, a title and a Films list card; keyboard focus on a
+    showtime; an expanded "Show all cinemas" card; the mobile filter
+    panel; What's on and the Films list without JavaScript). Each one is
+    byte-identical to a "before" capture of the same view (two before and
+    two after runs; single runs differ in up to 4 images by capture
+    noise, as seen between the two before runs).
+  - **Measured** (`before-stage10.json` → `after-stage10-a.json`):
+    What's on busiest day 821 → **748 KB** (−9%), 49.6 → 47.2 KB gzip,
+    3,971 → 3,931 elements; today 518 → 467 KB; Films list 218 → 157 KB
+    (−28%), 1,217 → 1,121 elements; cinema page 285 → 225 KB (−21%);
+    film page (busiest film-day) 243 → 230 KB. JavaScript unchanged (187
+    KB gzip). Reachability 100% (12,087 booking links; 164 of 164 films).
+- **Step B done (2026-12-08):**
+  - Component classes for date pills (`.date-pill`), page links
+    (`.page-link`), chips (`.chip`), the filters' checkbox rows
+    (`.check-row`; a disabled row is muted through `:has(> :disabled)`)
+    and cinema cards (`.venue-card`). The selected day and current page
+    are gold through `aria-current`, as before.
+  - **One date list** instead of two (one was hidden by CSS): the
+    scrolling row's classes switch it to the desktop row from lg up
+    (`lg:static lg:mx-0 lg:overflow-visible lg:px-0 lg:pb-0`). It must
+    be `static` there, like the old desktop list: a positioned list is
+    painted in a later phase, which shifted the pills' corner
+    anti-aliasing by 2/255 at 1,280 px (found by the pixel comparison).
+  - **New browser tests** (`dates.spec.ts`, "one date list at every
+    size"): seven links in the page, one list, one selected day and one
+    tab stop per day at 320, 768 and 1,280 px; the phone row scrolls,
+    keeps the selected day in view after a change, and the page doesn't
+    scroll sideways; the desktop row doesn't scroll and shows all seven;
+    the same seven links without JavaScript. The WCAG 2.5.3 pill test
+    now checks all seven pills (it used to skip the hidden copy).
+  - **Pixels:** Step A's 62 views plus 96 new ones (date rows with the
+    first, middle and last day selected, pill hover and keyboard focus,
+    page links with hover, chips with hover on What's on, film and
+    cinema pages, the Cinema menu with a hovered row and at the
+    20-cinema limit, /cinemas card hover, no-JS pages) at 320, 375, 768
+    and 1,280 px. Each of the 158 views is byte-identical to a "before"
+    capture, with one caveat: in the capture sequence, the sold-out film
+    page at 1,280 px came out with 121 corner pixels 2/255 darker. The
+    same build gives both results for identical runs (0 and 121 pixels),
+    so that's Chrome's rendering, not the CSS; loaded on its own, the
+    page is identical to before. /films views must be captured in the
+    first pinned minute: their "Next:" lines change as the clock runs.
+  - **Measured** (`after-stage10-a.json` → `after-stage10-b.json`):
+    What's on busiest day 748 → **728 KB**, 47.2 → 46.5 KB gzip, 3,931 →
+    **3,894 elements**; today 467 → 447 KB; /cinemas 122 → **87 KB**
+    (−28%); film page (default) 173 → 154 KB, busiest film-day 230 →
+    211 KB, small film page 56 → 48 KB (37 fewer elements each); cinema
+    page 225 → 219 KB; Films list 157 → 155 KB. JavaScript unchanged
+    (187 KB gzip). Reachability 100% (12,087 booking links; 164 of 164
+    films).
+  - **CSS:** 41,256 → 46,200 bytes (7,892 → 8,243 gzip, +351 B; downloaded
+    once and cached). Each component class carries its own declarations,
+    where the utilities were shared.
+- **Stage 10 done (2026-12-08).** From Stage 9 to now (pinned clock, same
+  data): What's on busiest day 821 → 728 KB (−11%), 49.6 → 46.5 KB gzip,
+  3,971 → 3,894 elements; Films list 218 → 155 KB (−29%); /cinemas 122
+  → 87 KB; cinema page 285 → 219 KB; film page (busiest film-day) 243 →
+  211 KB. Targets unchanged: the busiest What's on day is still over
+  600 KB uncompressed (within the gzip and element goals); Stage 11
+  reassesses it.
 
 ### Stage 11: Accessibility, responsive checks and docs
 
@@ -700,7 +787,10 @@ Refined 2026-12-03 (product review), before implementation:
   method, and reassess the accepted exceptions from Stage 7 (What's on:
   823 KB uncompressed on the busiest day, 4,183 elements tomorrow), taking
   the outstanding Stage 10 work into account. Keep, fix or formally revise
-  each one, with the user's approval.
+  each one, with the user's approval. After Stage 10 (pinned measurement,
+  4 Dec 2026 data): 728 KB uncompressed, 46.5 KB gzip and 3,894 elements
+  on the busiest day; priorities: user experience, compressed size and
+  mobile performance.
 
 ## Future enhancements (not scheduled)
 

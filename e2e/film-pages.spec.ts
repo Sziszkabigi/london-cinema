@@ -134,7 +134,7 @@ test.describe("cinemas: order and pages", () => {
       rows.map((row) => ({
         name: row.querySelector("a[href^='/cinemas/']")?.textContent ?? "",
         // Every screening counts, bookable or sold out.
-        times: row.querySelectorAll("li.showtime-item").length,
+        times: row.querySelectorAll("ul.showtimes > li").length,
       })),
     );
     expect(counts[0].name).toBe("Cineworld Leicester Square");

@@ -443,13 +443,9 @@ function Checkbox({
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <label
-      className={`flex min-h-11 items-center gap-3 rounded px-2 text-sm md:min-h-9 ${
-        disabled
-          ? "cursor-not-allowed text-muted"
-          : "cursor-pointer hover:bg-background/60"
-      }`}
-    >
+    // `.check-row` (globals.css) styles the row, its box and label, and
+    // mutes a disabled row (CSS `:has(> :disabled)`).
+    <label className="check-row">
       <input
         type="checkbox"
         name={name}
@@ -457,9 +453,8 @@ function Checkbox({
         checked={checked}
         disabled={disabled}
         onChange={(event) => onChange(event.currentTarget.checked)}
-        className="size-4 shrink-0 accent-gold"
       />
-      <span className="min-w-0 truncate">{label}</span>
+      <span>{label}</span>
     </label>
   );
 }

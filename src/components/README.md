@@ -59,9 +59,12 @@ Reusable React UI components (screening lists, film cards, filters, ...).
     window (`src/domain/date-range.ts`) as plain links that keep the
     page's selections; nothing else, so it works the same without
     JavaScript.
-    - Mobile: a scrolling row (`DateScroller` keeps the selected day in
-      view).
-    - Desktop: the seven days in one row.
+    - One list of seven links at every size (Stage 10; it used to be
+      two, one hidden by CSS). `DateScroller` renders it.
+    - Mobile and tablet: a scrolling row (`DateScroller` keeps the
+      selected day in view).
+    - Desktop (lg and up): the same list stops scrolling; the seven days
+      in one row.
     - No calendar, by product decision; the plan's Stage 6 describes how
       to add one.
   - `Pagination`: page links for What's on, film pages and the Films list
@@ -75,7 +78,17 @@ Reusable React UI components (screening lists, film cards, filters, ...).
   - `ShowtimeList`: a row of showtime buttons; a shared note is shown once.
     Showtime buttons, badges, notes and cinema rows use component classes
     (`.showtime`, `.badge`, `.venue-row`, … in `globals.css`), because
-    they repeat hundreds of times per page; change their look there.
+    they repeat hundreds of times per page; change their look there. So
+    do film cards (`.film-card`, `.film-showing`), their titles
+    (`.film-title`), details (`.film-meta`) and posters (`.poster`; its
+    gold rule is `::before`), repeated 20–48 times per page (Stage 10),
+    and date pills (`.date-pill`), page links (`.page-link`), chips
+    (`.chip`), the filters' checkbox rows (`.check-row`; a disabled row is
+    muted through `:has(> :disabled)`) and cinema cards (`.venue-card`).
+    The selected day and current page are gold through `aria-current`.
+    Each component class is exactly the utilities it replaced; a
+    bookable time is `a.showtime` and list items are `.showtimes > li`,
+    with no class of their own.
   - `FilmListingCard`: `variant="venue"` on a cinema's page, which leaves
     out the cinema name and uses a smaller poster.
   - `DatePill`: one day link.
